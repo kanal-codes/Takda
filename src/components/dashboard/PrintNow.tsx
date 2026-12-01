@@ -13,7 +13,7 @@ export default function PrintNow({ backHref }: { backHref: string }) {
       <button type="button" onClick={() => window.print()} className="h-11 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white">
         Print
       </button>
-      <Link href={backHref} className="flex h-11 items-center rounded-lg border border-slate-400 px-4 text-sm font-medium">
+      <Link href={backHref} className="flex h-11 items-center rounded-lg border border-input px-4 text-sm font-medium">
         Back
       </Link>
     </div>

@@ -19,7 +19,7 @@ export default function SetPasswordForm() {
     setError(null);
     const { error: err } = await createClient().auth.updateUser({ password });
     if (err) {
-      setError("This link has expired. Ask the venue owner to send a new invite.");
+      setError("This link has expired. Go back to sign in and use \"Forgot password?\" to get a new one.");
       setBusy(false);
       return;
     }
@@ -28,7 +28,7 @@ export default function SetPasswordForm() {
   }
 
   const input =
-    "h-12 w-full rounded-lg border border-slate-400 px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
+    "h-12 w-full rounded-lg border border-input bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
 
   return (
     <form onSubmit={submit} noValidate className="mt-6 space-y-4">

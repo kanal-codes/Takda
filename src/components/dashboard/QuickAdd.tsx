@@ -25,27 +25,12 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function chip(active: boolean) {
   return `min-h-11 rounded-full border px-4 text-sm font-medium ${
-    active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-400 bg-white text-slate-900"
+    active ? "border-slate-900 bg-slate-900 text-white" : "border-input bg-white text-slate-900"
   }`;
 }
 
-export default function QuickAdd(props: QuickAddProps) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="h-11 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white"
-      >
-        Add booking
-      </button>
-      {open && <QuickAddDialog {...props} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function QuickAddDialog(props: QuickAddProps & { onClose: () => void }) {
+/* The dialog is opened from the dashboard shell (sidebar button and phone pill). */
+export function QuickAddDialog(props: QuickAddProps & { onClose: () => void }) {
   const { timezone, slotMinutes, minDurationMinutes, maxDurationMinutes } = props;
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -147,7 +132,7 @@ function QuickAddDialog(props: QuickAddProps & { onClose: () => void }) {
   }
 
   const input =
-    "h-12 w-full rounded-lg border border-slate-400 bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
+    "h-12 w-full rounded-lg border border-input bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
 
   return (
     <dialog
@@ -216,7 +201,7 @@ function QuickAddDialog(props: QuickAddProps & { onClose: () => void }) {
                 setCustom(Number(e.target.value));
                 setStartIso(null);
               }}
-              className="h-11 rounded-lg border border-slate-400 bg-white px-2 text-sm"
+              className="h-11 rounded-lg border border-input bg-white px-2 text-sm"
             >
               {durations.map((m) => (
                 <option key={m} value={m}>
@@ -289,7 +274,7 @@ function QuickAddDialog(props: QuickAddProps & { onClose: () => void }) {
         </div>
 
         <div className="mt-5 flex gap-3">
-          <button type="button" onClick={() => dialogRef.current?.close()} className="h-12 rounded-lg border border-slate-400 px-4 text-base font-medium">
+          <button type="button" onClick={() => dialogRef.current?.close()} className="h-12 rounded-lg border border-input px-4 text-base font-medium">
             Cancel
           </button>
           <button type="submit" disabled={busy} className="h-12 flex-1 rounded-lg bg-slate-900 text-base font-medium text-white disabled:opacity-60">

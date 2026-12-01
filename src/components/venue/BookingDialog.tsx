@@ -189,7 +189,7 @@ export default function BookingDialog(props: Props) {
   }
 
   const input =
-    "h-12 w-full rounded-lg border border-slate-400 bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
+    "h-12 w-full rounded-lg border border-input bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
 
   return (
     <dialog
@@ -358,7 +358,7 @@ export default function BookingDialog(props: Props) {
               <button
                 type="button"
                 onClick={() => dialogRef.current?.close()}
-                className="h-12 rounded-lg border border-slate-400 px-4 text-base font-medium"
+                className="h-12 rounded-lg border border-input px-4 text-base font-medium"
               >
                 Back
               </button>

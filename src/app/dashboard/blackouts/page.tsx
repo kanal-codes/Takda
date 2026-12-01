@@ -46,7 +46,6 @@ export default async function BlackoutsPage({ searchParams }: PageProps<"/dashbo
 
   return (
     <Shell ctx={{ ...ctx, current }} active="closures">
-      <h2 className="mb-6 text-xl font-semibold">Closures</h2>
       <BlackoutManager
         slug={current.slug}
         todayKey={dateKey(utcToLocalDate(new Date(), current.timezone))}

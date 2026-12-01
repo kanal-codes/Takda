@@ -1,4 +1,4 @@
-import type { BookingMailData, RecoveryMailData, StaffInviteMailData, Template } from "./types";
+import type { BookingMailData, PasswordResetMailData, RecoveryMailData, StaffInviteMailData, Template } from "./types";
 
 export interface Rendered {
   subject: string;
@@ -120,6 +120,22 @@ function staffInvite(d: StaffInviteMailData): Rendered {
   return { subject: `You've been invited to ${d.businessName}`, html, text };
 }
 
+function passwordReset(d: PasswordResetMailData): Rendered {
+  const intro = "Someone asked to reset the password for this email address. Choose a new one with the button below.";
+  const html = shell(
+    "Reset your password",
+    `<p style="font-size:15px;margin:0 0 8px">${esc(intro)}</p>${button(d.actionUrl, "Choose a new password")}<p style="font-size:13px;color:#475569">The link works once. If you didn't ask for this, you can ignore it and your password stays the same.</p>`
+  );
+  const text = [
+    intro,
+    "",
+    `Choose a new password: ${d.actionUrl}`,
+    "",
+    "The link works once. If you didn't ask for this, you can ignore it and your password stays the same.",
+  ].join("\n");
+  return { subject: "Reset your Takda password", html, text };
+}
+
 export function renderEmail(template: Template, data: Record<string, unknown>): Rendered {
   switch (template) {
     case "booking_confirmed":
@@ -130,6 +146,8 @@ export function renderEmail(template: Template, data: Record<string, unknown>): 
       return recovery(data as unknown as RecoveryMailData);
     case "staff_invite":
       return staffInvite(data as unknown as StaffInviteMailData);
+    case "password_reset":
+      return passwordReset(data as unknown as PasswordResetMailData);
     default:
       throw new Error(`Template not implemented yet: ${template}`);
   }

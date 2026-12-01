@@ -1,8 +1,15 @@
 @import "tailwindcss";
 
+/*
+ * Ink & Marigold (docs/Takda_Site_Needs.md, section 2).
+ * Marigold is an accent only: bars, badges, the logo dot and one button.
+ * Never use it as text on a light background (1.75:1) and always put ink
+ * text on marigold buttons (9.6:1). Brand color is never green, red or blue,
+ * because those belong to the slot states.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
+  --background: #faf8f4; /* paper */
+  --foreground: #0f172a; /* ink */
   color-scheme: light;
 }
 
@@ -11,6 +18,19 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+@theme {
+  --color-ink: #0f172a;
+  --color-ink-raised: #1e293b;
+  --color-paper: #faf8f4;
+  --color-surface: #ffffff;
+  --color-marigold: #f5b301;
+  --color-text-body: #334155;
+  --color-text-muted: #475569;
+  --color-shell-text: #cbd5e1;
+  /* Form-field and outline-button borders: 4.76:1 on white (needs 3:1). */
+  --color-input: #64748b;
 }
 
 body {
@@ -43,5 +63,9 @@ body {
   @page {
     size: A4;
     margin: 12mm;
+  }
+
+  body {
+    background: #ffffff;
   }
 }

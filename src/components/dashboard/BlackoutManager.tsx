@@ -18,7 +18,7 @@ interface Props {
 }
 
 const field =
-  "h-12 w-full rounded-lg border border-slate-400 bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
+  "h-12 w-full rounded-lg border border-input bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
 
 export default function BlackoutManager({ slug, todayKey, resources, items }: Props) {
   const router = useRouter();

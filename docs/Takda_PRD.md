@@ -5,9 +5,9 @@
 | | |
 |---|---|
 | **Author** | Arendiem 3 |
-| **Version** | 0.9 (draft) |
+| **Version** | 0.12 (draft) |
 | **Date** | December 1, 2026 |
-| **Status** | In development. Weeks 1 to 7 built and checked in the browser (database, availability engine, booking API, calendar and booking flow, email, manage, cancel, recover, dashboard, setup wizard, closures, staff). Week 8 (QR check-in) is next. Assumption-based (no stakeholder interviews) |
+| **Status** | In development. Weeks 1 to 7 built and checked in the browser (database, availability engine, booking API, calendar and booking flow, email, manage, cancel, recover, dashboard, setup wizard, closures, staff). A side redesign (steps 1 to 4 of Site Needs) is also done; the reservation request flow is parked as a proposal (docs/Takda_Requests_Design.md). Week 8 (QR check-in) is next. Assumption-based (no stakeholder interviews) |
 | **Target area** | Makilala and Kidapawan, Cotabato (private businesses only, no LGU systems) |
 
 ### Change log
@@ -23,6 +23,9 @@
 | 0.7 | As-built update after week 7a: sign-in, dashboard day view, staff quick-add, print day sheet, staff cancel through `POST /api/bookings/[code]/transition` (keyed by code, not id), pure staff state machine, `/login` and proxy redirects, decisions log entries for 2026-11-29 |
 | 0.8 | As-built update after week 7b: setup wizard with six templates and a live calendar preview, settings page, closures (blackouts), staff invites and revocation, owner-only API routes, `staff_invite` template, `/auth/confirm` and `/auth/set-password`, decisions log entries for 2026-11-30 |
 | 0.9 | Status and evidence update: weeks 5 to 7 verified by the automated scripts and by manual browser checks; verification log added to 18.1; progress note added to section 17 |
+| 0.10 | Site redesign, steps 1 to 3 (docs/Takda_Site_Needs.md): Ink & Marigold tokens, shared public header, dashboard shell (sidebar, phone pill, menu sheet, venue switcher), landing page, restyled sign-in, forgot password (`POST /api/auth/forgot`, `password_reset` template, buckets `forgot:email` and `forgot:ip`), decisions log entries for 2026-12-01 |
+| 0.11 | Site redesign, step 4: owner-only venue creation (server check on `POST /api/dashboard/venues`, `can_create_venue` in app_metadata, `npm run grant-owner`, direct insert on `businesses` revoked), owner Payment details setting (`payment_methods`, `payment_notes`, `PUT /api/dashboard/venues/[slug]/payment`, `/dashboard/payment-details`), decisions log entries for 2026-12-01 |
+| 0.12 | Scope check: the reservation request flow (customer accounts, payments) is parked as a design proposal and stays out of the 12-week plan; work resumes at week 8 |
 
 > **Name:** *Takda* means "set" or "appointed" in Filipino, as in a fixed time. Tagline: *"Sakto ang oras."*
 
@@ -342,6 +345,9 @@ Cron routes require a shared secret header and are safe to run more than once.
 | `GET /api/bookings/[code]/public` | Minimal public status (no personal data) |
 | `POST /api/bookings/[code]/cancel` | Cancel with a manage token |
 | `POST /api/bookings/recover` | Re-issue manage links by email |
+| `POST /api/dashboard/venues` | Create a venue (owners and approved accounts only) |
+| `PUT /api/dashboard/venues/[slug]/payment` | Owner saves payment details |
+| `POST /api/auth/forgot` | Email a one-time password-reset link (always 200 for a valid address) |
 | `POST /api/bookings/[code]/transition` | Staff actions: approve, decline, cancel, no_show (keyed by booking code) |
 | `POST /api/checkin` | Staff scan check-in (v1) |
 | `GET /api/bookings/[code]/qr.png` | QR image for the email (v1) |
@@ -414,6 +420,8 @@ POST /api/checkin                     Body: { code }     (staff session required
 | `public:ip` | IP hash | 60 | 1 min |
 | `checkin:code` | booking code | 10 | 1 min |
 | `recover:email` | email hash | 3 | 60 min |
+| `forgot:email` | email hash | 3 | 60 min |
+| `forgot:ip` | IP hash | 10 | 10 min |
 
 - **Spam control on guest booking** (all free): a hidden honeypot field (a filled value gets a fake success and no insert), a minimum time-to-submit of 3 seconds (signed timestamp), the rate limits above, and a cap on active future bookings per email (default 3). A CAPTCHA such as Cloudflare Turnstile is deferred. The minimum time-to-submit check uses a signed token (`<issuedAtMs>.<HMAC-SHA256>`, secret in `FORM_TOKEN_SECRET`) issued by `GET /api/booking-form-token` when the booking dialog opens: under 3 seconds returns `TOO_FAST`, over 2 hours or invalid returns `FORM_EXPIRED`. The token proves elapsed time only and is not authority for anything else. The rate limiter fails open if its own database call errors, and a development-only switch (`RATE_LIMIT_DISABLED=true`, ignored in production) turns off the rate limits and the form-token check for the concurrency test.
 
@@ -622,7 +630,7 @@ Public (customer) access goes through server routes that use the service role af
 
 | Table | anon | staff | owner | service role (server routes) |
 |---|---|---|---|---|
-| `businesses` | None (public fields are served by server routes) | Read | Read, update | All |
+| `businesses` | None (public fields are served by server routes) | Read | Read, update (creating a venue is server-only) | All, including insert |
 | `business_members` | None | Read own row | Read, insert, delete | All |
 | `staff_invites` | None | None | Create, read, delete | All |
 | `resources`, `services`, `opening_hours` | Read active rows | Read | Create, read, update, delete | All |
@@ -967,3 +975,17 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | 2026-11-30 | The emailed invite link opens a confirm page with a button before using the token | Mail scanners open links and would consume a one-time token |
 | 2026-11-30 | Any signed-in user may create a venue; public sign-ups must stay disabled in Supabase | There is no sign-up page, so accounts are created by an admin or by invite; leaving sign-ups on would let anyone create venues |
 | 2026-11-30 | Only owners see Settings, Closures and Staff; every matching API route checks the owner role | Matches the permission table in 4.1 |
+| 2026-12-01 | Palette tokens live in `globals.css` as Tailwind theme colors; page background is paper; marigold is an accent only and never text on light | Contrast checks in Site Needs 2.2: marigold as text on paper is 1.75:1 |
+| 2026-12-01 | Outline buttons and form fields use `border-input` (`#64748B`, 4.76:1) instead of slate-400; the Blocked slot swatches keep slate-400 | Meets the 3:1 non-text contrast rule; slot colors stay as verified |
+| 2026-12-01 | Dashboard shell is a server `Shell` that loads the data Add booking needs, plus a client `ShellFrame` for the sidebar, phone pill and menu sheet; Add booking works from any dashboard page | One booking path for every channel, without a second quick-add copy per page |
+| 2026-12-01 | The venue switcher is always shown to owners (so "New venue" is reachable); staff with one venue see the venue name only | Site Needs hides it with one venue, which would strand an owner with no way to add a second |
+| 2026-12-01 | The settings save bar is sticky inside the content column instead of fixed across the viewport | A fixed full-width bar would sit under the sidebar |
+| 2026-12-01 | Forgot password is server-generated: `generateLink` (recovery) plus Takda's own email channel, template `password_reset`, same confirm-button page as invites | Supabase's default mailer is heavily limited; mail scanners must not consume the one-time token |
+| 2026-12-01 | Password-reset emails are not written to `notification_log`; unknown addresses get the same response and no email | `notification_log` is per venue and a reset belongs to no venue; no account enumeration |
+| 2026-12-01 | Landing page call to action opens an email to `NEXT_PUBLIC_CONTACT_EMAIL` (falls back to `/login`); "See a live demo" appears only when `NEXT_PUBLIC_DEMO_SLUG` is set | Owner registration is still an open question (Site Needs 9.2) and the demo venue is not chosen |
+| 2026-12-01 | Creating a venue needs an account that already owns a venue or has `can_create_venue: true` in app_metadata; the check runs in `POST /api/dashboard/venues` from service-role data and again when rendering links and `/dashboard/new` | Self-serve registration is for customers, so "signed in" can no longer mean "may create a venue". app_metadata is writable only with the service role |
+| 2026-12-01 | Dropped the `businesses_create` policy and revoked INSERT on `businesses` from `authenticated` | The policy let any signed-in user insert a venue straight through the Data API, bypassing the server check. Venue creation already uses the service role |
+| 2026-12-01 | Owner gets approved with `npm run grant-owner -- email` (a service-role script), not a UI | No request-access flow exists yet (Site Needs 9.2); one command is enough for a solo demo |
+| 2026-12-01 | Payment details are columns on `businesses` (`payment_methods` jsonb up to 5 entries, `payment_notes` up to 500 characters), not a new table | One small owner-edited record per venue; no new grants needed. Staff can read it through RLS to verify payments; anon has no access and public routes select named columns |
+| 2026-12-01 | Payment methods: GCash, Maya, bank transfer (with bank name) and other; the payment window is not a setting yet | Answers open question 4 only for what is stored; the 30-minute window and bank-transfer timing are decided with the request flow |
+| 2026-12-02 | Parked the reservation request flow (customer accounts, payments, proof upload); the redesign stops after step 4 and the plan resumes at week 8 | Scope creep: the flow is larger than any single planned week and is not needed for the MVP or the capstone demo. The design is kept in docs/Takda_Requests_Design.md |

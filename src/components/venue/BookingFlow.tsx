@@ -54,7 +54,7 @@ const LEGEND = [
 
 function chip(active: boolean) {
   return `min-h-11 rounded-full border px-4 text-sm font-medium ${
-    active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-400 bg-white text-slate-900"
+    active ? "border-slate-900 bg-slate-900 text-white" : "border-input bg-white text-slate-900"
   }`;
 }
 
@@ -212,7 +212,7 @@ export default function BookingFlow({ venue, resources, services, todayKey }: Pr
               onClick={() => goWeek(-1)}
               disabled={!canGoBack}
               aria-label="Previous week"
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-400 disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-input disabled:opacity-40"
             >
               <ChevronIcon dir="left" />
             </button>
@@ -222,14 +222,14 @@ export default function BookingFlow({ venue, resources, services, todayKey }: Pr
               onClick={() => goWeek(1)}
               disabled={!canGoForward}
               aria-label="Next week"
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-400 disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-input disabled:opacity-40"
             >
               <ChevronIcon dir="right" />
             </button>
             <button
               type="button"
               onClick={() => setViewChoice(view === "week" ? "day" : "week")}
-              className="hidden h-11 rounded-lg border border-slate-400 px-3 text-sm font-medium sm:block"
+              className="hidden h-11 rounded-lg border border-input px-3 text-sm font-medium sm:block"
             >
               {view === "week" ? "Day view" : "Week view"}
             </button>

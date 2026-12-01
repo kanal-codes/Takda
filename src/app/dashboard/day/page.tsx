@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import PrintNow from "@/components/dashboard/PrintNow";
-import QuickAdd from "@/components/dashboard/QuickAdd";
 import RowActions from "@/components/dashboard/RowActions";
 import Shell from "@/components/dashboard/Shell";
 import { addDays, utcToLocalDate, zonedTimeToUtc } from "@/lib/availability/tz";
@@ -58,11 +57,14 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
       <main className="mx-auto w-full max-w-lg px-4 py-16">
         <h1 className="text-2xl font-semibold">No venue linked to this account</h1>
         <p className="mt-2 text-slate-700">
-          Ask the venue owner to add {ctx.email} as staff, or set up your own venue.
+          Ask the venue owner to add {ctx.email} as staff
+          {ctx.canCreateVenue ? ", or set up your own venue." : "."}
         </p>
-        <Link href="/dashboard/new" className="mt-5 inline-flex h-12 items-center rounded-lg bg-slate-900 px-5 font-medium text-white">
-          Create a venue
-        </Link>
+        {ctx.canCreateVenue && (
+          <Link href="/dashboard/new" className="mt-5 inline-flex h-12 items-center rounded-lg bg-ink px-5 font-medium text-white">
+            Create a venue
+          </Link>
+        )}
       </main>
     );
   }
@@ -77,22 +79,16 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
   const printMode = first(sp.print) === "1";
 
   const supabase = await createClient();
-  const [bookingsRes, resourcesRes, servicesRes] = await Promise.all([
+  const [bookingsRes, resourcesRes] = await Promise.all([
     supabase
       .from("bookings")
       .select("id,code,resource_id,customer_name,customer_email,customer_phone,during,status,source,notes")
       .eq("business_id", business.id)
       .overlaps("during", `[${from.toISOString()},${to.toISOString()})`),
-    supabase.from("resources").select("id,name,active").eq("business_id", business.id).order("name"),
-    supabase
-      .from("services")
-      .select("id,name,duration_minutes")
-      .eq("business_id", business.id)
-      .eq("active", true)
-      .order("duration_minutes"),
+    supabase.from("resources").select("id,name").eq("business_id", business.id).order("name"),
   ]);
 
-  const resources = (resourcesRes.data ?? []) as { id: string; name: string; active: boolean }[];
+  const resources = (resourcesRes.data ?? []) as { id: string; name: string }[];
   const names = new Map(resources.map((r) => [r.id, r.name]));
   const rows = ((bookingsRes.data ?? []) as Row[])
     .map((b) => ({ ...b, range: parseRange(b.during) }))
@@ -140,10 +136,8 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
     );
   }
 
-  const quickAdd = resources.filter((r) => r.active).map((r) => ({ id: r.id, name: r.name }));
-
   return (
-    <Shell ctx={{ ...ctx, current: business }} active="day">
+    <Shell ctx={{ ...ctx, current: business }} active="day" title={key === todayKey ? "Today" : "Day view"} dayKey={key}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{longDate}</h2>
@@ -153,36 +147,20 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {quickAdd.length > 0 && (
-            <QuickAdd
-              slug={business.slug}
-              timezone={tz}
-              slotMinutes={business.slot_minutes}
-              minDurationMinutes={business.min_duration_minutes}
-              maxDurationMinutes={business.max_duration_minutes}
-              dateKey={key}
-              resources={quickAdd}
-              services={((servicesRes.data ?? []) as { id: string; name: string; duration_minutes: number }[]).map((s) => ({
-                id: s.id,
-                name: s.name,
-                durationMinutes: s.duration_minutes,
-              }))}
-            />
-          )}
-          <Link href={href(key, { print: "1" })} className="flex h-11 items-center rounded-lg border border-slate-400 px-4 text-sm font-medium">
+          <Link href={href(key, { print: "1" })} className="flex h-11 items-center rounded-lg border border-input bg-white px-4 text-sm font-medium">
             Print day sheet
           </Link>
         </div>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-        <Link href={href(dateKey(addDays(date, -1)))} className="flex h-11 items-center rounded-lg border border-slate-400 px-3 font-medium">
+        <Link href={href(dateKey(addDays(date, -1)))} className="flex h-11 items-center rounded-lg border border-input bg-white px-3 font-medium">
           Previous day
         </Link>
-        <Link href={href(todayKey)} className="flex h-11 items-center rounded-lg border border-slate-400 px-3 font-medium">
+        <Link href={href(todayKey)} className="flex h-11 items-center rounded-lg border border-input bg-white px-3 font-medium">
           Today
         </Link>
-        <Link href={href(dateKey(addDays(date, 1)))} className="flex h-11 items-center rounded-lg border border-slate-400 px-3 font-medium">
+        <Link href={href(dateKey(addDays(date, 1)))} className="flex h-11 items-center rounded-lg border border-input bg-white px-3 font-medium">
           Next day
         </Link>
         <form method="get" className="flex items-center gap-2">
@@ -190,8 +168,8 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
           <label htmlFor="day-pick" className="sr-only">
             Go to date
           </label>
-          <input id="day-pick" type="date" name="date" defaultValue={key} className="h-11 rounded-lg border border-slate-400 px-2" />
-          <button type="submit" className="h-11 rounded-lg border border-slate-400 px-3 font-medium">
+          <input id="day-pick" type="date" name="date" defaultValue={key} className="h-11 rounded-lg border border-input bg-white px-2" />
+          <button type="submit" className="h-11 rounded-lg border border-input bg-white px-3 font-medium">
             Go
           </button>
         </form>
@@ -205,13 +183,17 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
 
       <ul className="mt-5 space-y-3">
         {active.map((r) => (
-          <li key={r.id} className="rounded-lg border border-slate-300 p-4">
+          <li key={r.id} className="rounded-lg border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-base font-semibold">{formatTimeRange(r.range.start, r.range.end, tz)}</p>
                 <p className="text-sm text-slate-700">{names.get(r.resource_id) ?? "Resource"}</p>
               </div>
-              <span className="rounded-full border border-slate-400 px-3 py-0.5 text-xs font-medium">
+              <span
+                className={`rounded-full border px-3 py-0.5 text-xs font-medium ${
+                  r.status === "pending" ? "border-marigold bg-marigold text-ink" : "border-input bg-white"
+                }`}
+              >
                 {STATUS_TEXT[r.status] ?? r.status}
               </span>
             </div>
@@ -235,14 +217,14 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
           </li>
         ))}
       </ul>
-      {active.length === 0 && <p className="mt-5 rounded-lg bg-slate-50 p-6 text-center text-slate-700">No bookings on this day.</p>}
+      {active.length === 0 && <p className="mt-5 rounded-lg border border-slate-200 bg-white p-6 text-center text-text-body">No bookings on this day.</p>}
 
       {released.length > 0 && (
         <details className="mt-8">
           <summary className="cursor-pointer text-sm font-medium">Cancelled and released ({released.length})</summary>
           <ul className="mt-3 space-y-2">
             {released.map((r) => (
-              <li key={r.id} className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+              <li key={r.id} className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-text-body">
                 {formatTimeRange(r.range.start, r.range.end, tz)}, {names.get(r.resource_id) ?? "Resource"}, {r.customer_name}{" "}
                 ({STATUS_TEXT[r.status] ?? r.status})
               </li>

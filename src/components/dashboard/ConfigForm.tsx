@@ -20,8 +20,8 @@ interface Props {
 }
 
 const field =
-  "h-12 w-full rounded-lg border border-slate-400 bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
-const small = "h-11 rounded-lg border border-slate-400 bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
+  "h-12 w-full rounded-lg border border-input bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
+const small = "h-11 rounded-lg border border-input bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
 
 function NumField(props: {
   id: string;
@@ -116,7 +116,7 @@ export default function ConfigForm({ mode, initial }: Props) {
   const h2 = "text-lg font-semibold";
 
   return (
-    <div className="pb-28">
+    <div>
       {errors.length > 0 && (
         <div
           ref={errorRef}
@@ -218,7 +218,7 @@ export default function ConfigForm({ mode, initial }: Props) {
                   type="button"
                   disabled={cfg.resources.length === 1}
                   onClick={() => patch({ resources: cfg.resources.filter((_, j) => j !== i) })}
-                  className="h-12 rounded-lg border border-slate-400 px-3 text-sm font-medium disabled:opacity-40"
+                  className="h-12 rounded-lg border border-input px-3 text-sm font-medium disabled:opacity-40"
                 >
                   Remove
                 </button>
@@ -254,7 +254,7 @@ export default function ConfigForm({ mode, initial }: Props) {
           <button
             type="button"
             onClick={() => patch({ resources: [...cfg.resources, { name: `Item ${cfg.resources.length + 1}`, hours: null }] })}
-            className="mt-3 h-11 rounded-lg border border-slate-400 px-4 text-sm font-medium"
+            className="mt-3 h-11 rounded-lg border border-input px-4 text-sm font-medium"
           >
             Add another
           </button>
@@ -291,7 +291,7 @@ export default function ConfigForm({ mode, initial }: Props) {
               </div>
               <div className="flex items-end">
                 <button type="button" onClick={() => patch({ services: cfg.services.filter((_, j) => j !== i) })}
-                  className="h-11 rounded-lg border border-slate-400 px-3 text-sm font-medium">
+                  className="h-11 rounded-lg border border-input px-3 text-sm font-medium">
                   Remove
                 </button>
               </div>
@@ -301,7 +301,7 @@ export default function ConfigForm({ mode, initial }: Props) {
         {cfg.services.length < 20 && (
           <button type="button"
             onClick={() => patch({ services: [...cfg.services, { name: "", durationMinutes: cfg.rules.slotMinutes, pricePhp: null }] })}
-            className="mt-3 h-11 rounded-lg border border-slate-400 px-4 text-sm font-medium">
+            className="mt-3 h-11 rounded-lg border border-input px-4 text-sm font-medium">
             Add a service
           </button>
         )}
@@ -341,7 +341,7 @@ export default function ConfigForm({ mode, initial }: Props) {
         </div>
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-300 bg-white p-3 shadow-[0_-4px_12px_rgba(15,23,42,0.08)]">
+      <div className="sticky bottom-0 z-10 -mx-4 mt-10 border-t border-slate-300 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(15,23,42,0.08)] md:-mx-8 md:px-8">
         <div className="mx-auto flex max-w-5xl items-center gap-3">
           <p className="flex-1 text-sm" aria-live="polite">
             {saved ? "Saved. Customers see the changes now." : mode === "create" ? "Check the preview, then create your venue." : "Changes apply to new bookings right away."}

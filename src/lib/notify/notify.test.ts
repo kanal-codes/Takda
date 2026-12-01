@@ -128,3 +128,13 @@ describe("notify", () => {
     expect(from).not.toHaveBeenCalled();
   });
 });
+
+describe("password_reset template", () => {
+  it("links to the action url and says it works once", () => {
+    const m = renderEmail("password_reset", { actionUrl: "https://takda.test/auth/confirm?token_hash=abc&type=recovery&for=reset" });
+    expect(m.subject).toBe("Reset your Takda password");
+    expect(m.text).toContain("https://takda.test/auth/confirm?token_hash=abc&type=recovery&for=reset");
+    expect(m.html).toContain("token_hash=abc&amp;type=recovery");
+    expect(m.text).toContain("works once");
+  });
+});

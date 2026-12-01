@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import PublicHeader from "@/components/site/PublicHeader";
 
 export const metadata: Metadata = { title: "Privacy notice" };
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10">
+    <>
+      <PublicHeader />
+      <main className="mx-auto w-full max-w-2xl px-4 py-10">
       <h1 className="text-2xl font-semibold">Privacy notice</h1>
       <p className="mt-3 text-slate-700">
         Takda is a student project. This page explains what it keeps when you book.
@@ -35,6 +38,7 @@ export default function PrivacyPage() {
         7 days. This project follows the Philippine Data Privacy Act of 2012 (RA 10173) in spirit and
         is not a registered personal information controller.
       </p>
-    </main>
+      </main>
+    </>
   );
 }

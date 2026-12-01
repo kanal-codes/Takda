@@ -41,7 +41,7 @@ export default function VenuePreview({ config }: { config: VenueConfig }) {
               aria-pressed={i === safeIndex}
               onClick={() => setIndex(i)}
               className={`min-h-11 rounded-full border px-4 text-sm font-medium ${
-                i === safeIndex ? "border-slate-900 bg-slate-900 text-white" : "border-slate-400 bg-white"
+                i === safeIndex ? "border-slate-900 bg-slate-900 text-white" : "border-input bg-white"
               }`}
             >
               {r.name}

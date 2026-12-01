@@ -35,7 +35,6 @@ export default async function StaffPage({ searchParams }: PageProps<"/dashboard/
 
   return (
     <Shell ctx={{ ...ctx, current }} active="staff">
-      <h2 className="mb-6 text-xl font-semibold">Staff</h2>
       <StaffManager slug={current.slug} members={members} invites={(inv ?? []) as InviteItem[]} />
     </Shell>
   );

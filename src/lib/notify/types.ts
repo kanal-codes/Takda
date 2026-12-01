@@ -3,6 +3,7 @@ export type Template =
   | "booking_cancelled"
   | "booking_recovery"
   | "staff_invite"
+  | "password_reset"
   | "reminder"
   | "request_received"
   | "request_approved"
@@ -61,4 +62,8 @@ export interface StaffInviteMailData {
   actionUrl: string;
   /* True when the person has never signed in and must choose a password. */
   needsPassword: boolean;
+}
+
+export interface PasswordResetMailData {
+  actionUrl: string;
 }

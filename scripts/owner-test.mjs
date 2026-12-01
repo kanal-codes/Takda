@@ -79,9 +79,10 @@ async function main() {
   const slug = `otest-${tag}`;
   const venueName = `Owner Test ${tag}`;
   const created = { users: [], businessIds: [] };
-  const mk = async (label) => {
+  const mk = async (label, canCreateVenue = false) => {
     const { data, error } = await admin.auth.admin.createUser({
       email: `takda-${label}-${tag}@takda.test`, password: pw, email_confirm: true,
+      ...(canCreateVenue ? { app_metadata: { can_create_venue: true } } : {}),
     });
     if (error) throw error;
     created.users.push(data.user.id);
@@ -89,7 +90,7 @@ async function main() {
   };
 
   try {
-    const owner = await mk("owner");
+    const owner = await mk("owner", true);
     const ownerCookie = await login(owner.email, pw);
 
     const payload = {
@@ -101,6 +102,20 @@ async function main() {
 
     const noSession = await call("POST", "/api/dashboard/venues", { body: payload });
     check("creating a venue without a session is refused (401)", noSession.status === 401, `status=${noSession.status}`);
+
+    // D10: signed in is not enough to create a venue
+    const outsider = await mk("outsider");
+    const outsiderCookie = await login(outsider.email, pw);
+    const blocked = await call("POST", "/api/dashboard/venues", { cookie: outsiderCookie, body: payload });
+    check("an account that is not an owner cannot create a venue (403 FORBIDDEN_NOT_OWNER)", blocked.status === 403 && blocked.json?.error === "FORBIDDEN_NOT_OWNER", `status=${blocked.status}, error=${blocked.json?.error}`);
+    const outsiderClient = createClient(url, anon, opts);
+    await outsiderClient.auth.signInWithPassword({ email: outsider.email, password: pw });
+    const direct = await outsiderClient.from("businesses").insert({ created_by: outsider.id, name: "Direct", slug: `direct-${tag}` });
+    check("inserting a venue straight through the Data API is refused (needs migration 20261201000000)", !!direct.error && direct.error.code === "42501", direct.error?.code ?? "no error");
+    const { count: directCount } = await admin.from("businesses").select("id", { count: "exact", head: true }).eq("slug", `direct-${tag}`);
+    check("nothing was created by the refused direct insert", directCount === 0);
+    const newPage = await call("GET", "/dashboard/new", { cookie: outsiderCookie });
+    check("the new-venue page tells a non-owner it is for owners", newPage.status === 200 && newPage.text.includes("Venue owners only"), `status=${newPage.status}`);
 
     const bad = await call("POST", "/api/dashboard/venues", { cookie: ownerCookie, body: { ...payload, slug: "Bad Slug", rules: { ...rules, minDurationMinutes: 45 } } });
     check("an invalid configuration is refused with a list of problems (422)", bad.status === 422 && Array.isArray(bad.json?.errors) && bad.json.errors.length >= 2, `status=${bad.status}`);
@@ -217,6 +232,22 @@ async function main() {
     check("access ended immediately (403 on a staff action)", cancelAfter.status === 403 && cancelAfter.json?.error === "FORBIDDEN_NOT_MEMBER", `status=${cancelAfter.status}, error=${cancelAfter.json?.error}`);
     const { data: invGone } = await admin.from("staff_invites").select("id").eq("business_id", biz.id).eq("email", staffEmail).maybeSingle();
     check("the old invite row was removed so a fresh invite works", invGone === null);
+
+    // D11: payment details are owner-only and never public
+    const pay = { methods: [{ method: "gcash", label: "", accountName: "Test Owner", accountNumber: "0917 000 0000" }, { method: "bank", label: "Test Bank", accountName: "Test Owner", accountNumber: "1234-5678" }], notes: "Send a screenshot." };
+    const paySaved = await call("PUT", `/api/dashboard/venues/${slug}/payment`, { cookie: ownerCookie, body: pay });
+    check("owner saves payment details (200)", paySaved.status === 200, `status=${paySaved.status}, error=${paySaved.json?.error}`);
+    const { data: payRow } = await admin.from("businesses").select("payment_methods,payment_notes").eq("id", biz.id).single();
+    check("the payment methods and notes were stored", payRow?.payment_methods?.length === 2 && payRow?.payment_notes === "Send a screenshot.");
+    const payBad = await call("PUT", `/api/dashboard/venues/${slug}/payment`, { cookie: ownerCookie, body: { methods: [{ method: "paypal", accountName: "x", accountNumber: "1" }], notes: "" } });
+    check("an unknown method is refused (422)", payBad.status === 422 && payBad.json?.error === "INVALID_INPUT", `status=${payBad.status}`);
+    const payStaff = await call("PUT", `/api/dashboard/venues/${slug}/payment`, { cookie: staffCookie, body: pay });
+    const payNone = await call("PUT", `/api/dashboard/venues/${slug}/payment`, { body: pay });
+    check("payment details cannot be changed by staff or without a session", payNone.status === 401 && payStaff.status === 403, `staff=${payStaff.status}, none=${payNone.status}`);
+    const payPage = await call("GET", `/dashboard/payment-details?b=${slug}`, { cookie: ownerCookie });
+    check("the payment details page shows the saved account name", payPage.status === 200 && payPage.text.includes("Test Owner"), `status=${payPage.status}`);
+    const pub = await call("GET", `/v/${slug}`);
+    check("the public venue page does not show payment details", pub.status === 200 && !pub.text.includes("0917 000 0000") && !pub.text.includes("Test Bank"));
 
     const other = `takda-other-${tag}@takda.test`;
     await call("POST", "/api/dashboard/staff", { cookie: ownerCookie, body: { businessSlug: slug, email: other } });

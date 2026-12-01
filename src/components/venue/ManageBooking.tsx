@@ -157,7 +157,7 @@ export default function ManageBooking({ code }: { code: string }) {
               type="button"
               onClick={() => setStep("idle")}
               disabled={step === "busy"}
-              className="h-12 flex-1 rounded-lg border border-slate-400 bg-white text-base font-medium disabled:opacity-60"
+              className="h-12 flex-1 rounded-lg border border-input bg-white text-base font-medium disabled:opacity-60"
             >
               Keep it
             </button>

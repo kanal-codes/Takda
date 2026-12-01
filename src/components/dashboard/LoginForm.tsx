@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -33,7 +34,7 @@ export default function LoginForm({ next }: { next: string }) {
   }
 
   const input =
-    "h-12 w-full rounded-lg border border-slate-400 px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
+    "h-12 w-full rounded-lg border border-input bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700";
 
   return (
     <form onSubmit={submit} noValidate className="mt-6 space-y-4">
@@ -63,6 +64,14 @@ export default function LoginForm({ next }: { next: string }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
+        <div className="mt-1 flex justify-end">
+          <Link
+            href="/forgot-password"
+            className="flex h-11 items-center rounded-lg px-1 text-sm font-medium text-text-body underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700"
+          >
+            Forgot password?
+          </Link>
+        </div>
       </div>
       {error && (
         <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
@@ -72,7 +81,7 @@ export default function LoginForm({ next }: { next: string }) {
       <button
         type="submit"
         disabled={busy}
-        className="h-12 w-full rounded-lg bg-slate-900 text-base font-medium text-white disabled:opacity-60"
+        className="h-12 w-full rounded-lg bg-ink text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60"
       >
         {busy ? "Signing in..." : "Sign in"}
       </button>

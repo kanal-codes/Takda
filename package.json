@@ -12,7 +12,8 @@
     "test:api": "node --env-file=.env.local scripts/concurrency-test.mjs api",
     "test:lifecycle": "node --env-file=.env.local scripts/lifecycle-test.mjs",
     "test:staff": "node --env-file=.env.local scripts/staff-test.mjs",
-    "test:owner": "node --env-file=.env.local scripts/owner-test.mjs"
+    "test:owner": "node --env-file=.env.local scripts/owner-test.mjs",
+    "grant-owner": "node --env-file=.env.local scripts/grant-owner.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

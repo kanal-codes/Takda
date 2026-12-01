@@ -21,10 +21,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
   return (
     <Shell ctx={{ ...ctx, current }} active="settings">
       {config ? (
-        <>
-          <h2 className="mb-6 text-xl font-semibold">Settings</h2>
-          <ConfigForm key={current.id} mode="edit" initial={config} />
-        </>
+        <ConfigForm key={current.id} mode="edit" initial={config} />
       ) : (
         <OwnersOnly />
       )}

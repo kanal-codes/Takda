@@ -22,6 +22,7 @@ Takda is a configurable time-slot reservation platform (courts, clinics, salons,
 - `npm run dev` runs the app (http://localhost:3000); `/api/health` should return `{"ok":true}`
 - `npm test` runs Vitest (currently 12 files, 115 tests, all passing)
 - `npm run test:db` and `npm run test:api` run the integrity tests (50 simultaneous bookings, buffer rules). API mode needs `RATE_LIMIT_DISABLED=true` in `.env.local` (this also skips the form-token check) and the dev server running; remove the flag afterwards
+- `npm run grant-owner -- email` lets an existing account create venues (`--revoke` takes it away). Needed for a new owner's first venue; staff and customers never get it
 - `npm run test:owner` runs the owner-tools test (create and edit a venue, closures, staff invite, claim and revoke). Needs the dev server; sends one Brevo email to a takda.test address
 - `npm run test:staff` runs the staff-path test (staff booking without email or token, access control, cancel and audit). Needs only the dev server
 - `npm run test:lifecycle` runs the booking lifecycle test (book, email logged, cancel, slot freed, recover, cutoff). Same requirements as API mode
@@ -39,13 +40,13 @@ Takda is a configurable time-slot reservation platform (courts, clinics, salons,
 - `src/lib/dashboard/context.ts`: `loadDashboard()`, the auth and membership check every dashboard page calls (never rely on layouts or `proxy.ts` alone). `?b=<slug>` picks the venue
 - `src/lib/booking/stateMachine.ts` (pure staff transitions) and `transitionBooking.ts` (`POST /api/bookings/[code]/transition`)
 - `src/lib/venue/`: `config.ts` (types and `validateVenueConfig`, shared by form and server), `templates.ts`, `preview.ts`, `blackout.ts`, `save.ts` (create, update, load). `src/lib/staff/invites.ts` (invite, claim, revoke), `src/lib/dashboard/api.ts` (`requireOwner` for API routes)
-- `src/app/api/dashboard/`: `venues`, `venues/[slug]`, `blackouts`, `staff`. All owner-checked. `src/app/auth/`: `confirm`, `verify`, `set-password` for staff invites
-- `src/app/dashboard/`: `day`, `new` (wizard), `settings`, `blackouts`, `staff`. Owner-only pages render an Owners only notice for staff
+- `src/app/api/dashboard/`: `venues` (create is gated by `src/lib/dashboard/venueAccess.ts`), `venues/[slug]`, `venues/[slug]/payment`, `blackouts`, `staff`. All owner-checked. `src/app/auth/`: `confirm`, `verify`, `set-password` for staff invites
+- `src/app/dashboard/`: `day`, `new` (wizard), `settings`, `blackouts`, `staff`, `payment-details`. Owner-only pages render an Owners only notice for staff
 - `src/app/login/`, `src/app/dashboard/day/` (list, quick-add, `?print=1` day sheet), `src/components/dashboard/`
 - `src/app/manage/[code]/`: customer manage page. The token is read from the URL fragment (`#token=...`) so it never reaches server logs
 - `src/app/v/[slug]/`: public venue page (server component, renders per request with `connection()`). `src/app/privacy/`: static privacy notice
 - `supabase/seed/demo_venues.sql`: two demo venues (court and salon) for trying the UI; run in the SQL editor
-- `supabase/migrations/`: timestamp-named, append-only SQL
+- `supabase/migrations/`: timestamp-named, append-only SQL. `20261201000000_owner_gate_and_payment_details.sql` must be applied: it removes the direct-insert path for venues and adds `payment_methods` and `payment_notes` to `businesses`
 - `scripts/concurrency-test.mjs`, `scripts/lifecycle-test.mjs`
 
 ## Rules that matter
@@ -60,12 +61,14 @@ Takda is a configurable time-slot reservation platform (courts, clinics, salons,
 ## Env
 `.env.local` needs `FORM_TOKEN_SECRET` (see `.env.example` for the generate command) in addition to the Supabase keys. Without it the booking form returns a 500. Email needs `BREVO_API_KEY` and `EMAIL_FROM` (a sender verified in Brevo); without them emails are logged as failed and bookings still succeed.
 
-## Status (2026-12-01)
+## Status (2026-12-02)
 Weeks 1 to 7 are built and working in the browser: Supabase schema, grants and RLS; availability engine; booking API (customer and staff paths, idempotency, alternatives, rate limits, honeypot, form token); public venue page `/v/[slug]` with calendar and booking dialog; Brevo confirmation email with `.ics` and manage link; manage, cancel and recover; sign-in and the dashboard (day view, quick-add, print day sheet, staff cancel); setup wizard with six templates and a live preview; settings; closures; staff invites and revocation. See PRD 18.1 for the verification log.
 
-Test status: `npm test` 12 files, 115 tests. `test:db`, `test:api`, `test:lifecycle` and `test:staff` pass. `test:owner` was 30 of 32 on its first run; the 2 failures were a bad phone number inside the test (fixed), not the app.
+Test status: `npm test` was 12 files, 115 tests before the redesign; it should now be 15 files (new: venueAccess, payment, sendPasswordReset) plus extra cases in notify. `test:db`, `test:api`, `test:lifecycle` and `test:staff` pass. `test:owner` was 30 of 32 on its first run; the 2 failures were a bad phone number inside the test (fixed), not the app.
 
-Supabase setting to keep: public sign-ups OFF (Authentication > Sign In / Providers > "Allow new users to sign up"). Any signed-in user can create a venue, so open sign-ups would let strangers in.
+Supabase setting to keep: public sign-ups OFF (Authentication > Sign In / Providers > "Allow new users to sign up"). Creating a venue is limited to accounts that already own a venue or carry `can_create_venue` in app_metadata (grant it with `npm run grant-owner -- email@example.com`). Keep sign-ups off until self-serve registration (customers only) is built.
+
+Side track done (not part of the 12-week plan): the site redesign, steps 1 to 4 of `docs/Takda_Site_Needs.md` (Ink & Marigold tokens, shared public header, dashboard shell with sidebar and phone pill, landing page, restyled sign-in, forgot password, owner-only venue creation, owner Payment details). Migration `20261201000000_owner_gate_and_payment_details.sql` must be applied. The reservation request flow (customer accounts, payment window, proof upload) is PARKED: its design is in `docs/Takda_Requests_Design.md`, nothing from it is built, and it must not be started without the owner of the project asking. The plan resumes at week 8.
 
 Next (week 8): QR code in the confirmation email (`/api/bookings/[code]/qr.png`), `/checkin/[code]` public status page, staff scanner page with `html5-qrcode`, check-in, and a no-show button. Then week 9: scheduled jobs (reminders, expire pending, auto-complete, keep-alive) and approval mode, at which point the templates and wizard must offer the approval switch. Week 10: map and polish. Week 11: usability tests, SUS, Lighthouse, load test. Week 12: delivery and demo video.
 

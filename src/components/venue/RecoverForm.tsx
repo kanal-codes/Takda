@@ -57,7 +57,7 @@ export default function RecoverForm({ slug }: { slug: string }) {
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={!!error}
               aria-describedby={error ? "rec-err" : undefined}
-              className="h-12 min-w-0 flex-1 rounded-lg border border-slate-400 px-3 text-base"
+              className="h-12 min-w-0 flex-1 rounded-lg border border-input bg-white px-3 text-base"
             />
             <button
               type="submit"

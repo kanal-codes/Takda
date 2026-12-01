@@ -52,7 +52,7 @@ export default function RowActions({ code, status }: { code: string; status: str
         type="button"
         onClick={() => setStep("idle")}
         disabled={step === "busy"}
-        className="h-10 rounded-lg border border-slate-400 px-3 text-sm font-medium disabled:opacity-60"
+        className="h-10 rounded-lg border border-input px-3 text-sm font-medium disabled:opacity-60"
       >
         Keep
       </button>

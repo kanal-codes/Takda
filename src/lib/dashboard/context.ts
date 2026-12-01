@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { claimInvites } from "@/lib/staff/invites";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { mayCreateVenue } from "./venueAccess";
 
 export interface DashboardBusiness {
   id: string;
@@ -19,6 +20,8 @@ export interface DashboardContext {
   email: string;
   businesses: DashboardBusiness[];
   current: DashboardBusiness | null;
+  /** Owners and approved accounts only; see venueAccess.ts. */
+  canCreateVenue: boolean;
 }
 
 const COLUMNS = "id,name,slug,timezone,slot_minutes,min_duration_minutes,max_duration_minutes";
@@ -48,7 +51,11 @@ export const loadDashboard = cache(async (slug: string | undefined): Promise<Das
   businesses.sort((a, b) => a.name.localeCompare(b.name));
 
   const current = businesses.find((b) => b.slug === slug) ?? businesses[0] ?? null;
-  return { email: auth.user.email ?? "", businesses, current };
+  const canCreateVenue = mayCreateVenue(
+    auth.user.app_metadata,
+    businesses.some((b) => b.role === "owner")
+  );
+  return { email: auth.user.email ?? "", businesses, current, canCreateVenue };
 });
 
 /* Keeps the chosen venue in dashboard links. */
