@@ -1,0 +1,136 @@
+import type { BookingMailData, RecoveryMailData, StaffInviteMailData, Template } from "./types";
+
+export interface Rendered {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+export function esc(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function shell(title: string, body: string): string {
+  return `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+<div style="max-width:520px;margin:0 auto;padding:24px 16px">
+<div style="background:#ffffff;border-radius:12px;padding:24px">
+<h1 style="font-size:20px;margin:0 0 16px">${esc(title)}</h1>
+${body}
+</div>
+<p style="font-size:12px;color:#475569;text-align:center;margin-top:16px">Sent by Takda. Sakto ang oras.</p>
+</div></body></html>`;
+}
+
+function detailsTable(rows: [string, string][]): string {
+  const tr = rows
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:4px 12px 4px 0;color:#475569">${esc(k)}</td><td style="padding:4px 0;font-weight:bold">${esc(v)}</td></tr>`
+    )
+    .join("");
+  return `<table style="font-size:15px;border-collapse:collapse;margin:0 0 16px">${tr}</table>`;
+}
+
+function button(href: string, label: string): string {
+  return `<p style="margin:16px 0"><a href="${esc(href)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:15px">${esc(label)}</a></p>`;
+}
+
+function rowsOf(d: BookingMailData): [string, string][] {
+  return [
+    ["Venue", d.businessName],
+    [d.resourceName, `${d.dayLabel}, ${d.timeLabel}`],
+    ...(d.address ? ([["Address", d.address]] as [string, string][]) : []),
+    ["Booking code", d.code],
+  ];
+}
+
+function confirmed(d: BookingMailData): Rendered {
+  const cancelLine = d.cancelBy ? `You can cancel for free until ${d.cancelBy}.` : "";
+  const html = shell(
+    "You're booked",
+    `${detailsTable(rowsOf(d))}${d.manageUrl ? button(d.manageUrl, "View or cancel booking") : ""}${
+      cancelLine ? `<p style="font-size:14px;color:#334155">${esc(cancelLine)}</p>` : ""
+    }<p style="font-size:14px;color:#334155">A calendar file is attached.</p>`
+  );
+  const text = [
+    `You're booked at ${d.businessName}.`,
+    "",
+    ...rowsOf(d).map(([k, v]) => `${k}: ${v}`),
+    ...(d.manageUrl ? ["", `View or cancel: ${d.manageUrl}`] : []),
+    ...(cancelLine ? ["", cancelLine] : []),
+  ].join("\n");
+  return { subject: `Booked: ${d.resourceName}, ${d.dayLabel} ${d.timeLabel}`, html, text };
+}
+
+function cancelled(d: BookingMailData): Rendered {
+  const html = shell(
+    "Booking cancelled",
+    `${detailsTable(rowsOf(d))}<p style="font-size:14px;color:#334155">This time is free again. You can book another time any time.</p>`
+  );
+  const text = [
+    `Your booking at ${d.businessName} was cancelled.`,
+    "",
+    ...rowsOf(d).map(([k, v]) => `${k}: ${v}`),
+  ].join("\n");
+  return { subject: `Cancelled: ${d.resourceName}, ${d.dayLabel} ${d.timeLabel}`, html, text };
+}
+
+function recovery(d: RecoveryMailData): Rendered {
+  const blocks = d.bookings
+    .map(
+      (b) =>
+        `${detailsTable([
+          [b.resourceName, `${b.dayLabel}, ${b.timeLabel}`],
+          ["Booking code", b.code],
+        ])}${button(b.manageUrl, "View or cancel")}`
+    )
+    .join("<hr style=\"border:0;border-top:1px solid #e2e8f0;margin:16px 0\">");
+  const html = shell(
+    "Your booking links",
+    `${blocks}<p style="font-size:13px;color:#475569">Older links for these bookings no longer work. If you didn't ask for this, you can ignore it.</p>`
+  );
+  const text = [
+    `Your upcoming bookings at ${d.businessName}:`,
+    "",
+    ...d.bookings.flatMap((b) => [
+      `${b.resourceName}: ${b.dayLabel}, ${b.timeLabel} (code ${b.code})`,
+      `View or cancel: ${b.manageUrl}`,
+      "",
+    ]),
+    "Older links for these bookings no longer work.",
+  ].join("\n");
+  return { subject: `Your bookings at ${d.businessName}`, html, text };
+}
+
+function staffInvite(d: StaffInviteMailData): Rendered {
+  const label = d.needsPassword ? "Set your password" : "Sign in";
+  const intro = d.needsPassword
+    ? `You've been added as staff at ${d.businessName}. Choose a password to get started.`
+    : `You've been added as staff at ${d.businessName}. Sign in with your existing account.`;
+  const html = shell(
+    "You've been invited",
+    `<p style="font-size:15px;margin:0 0 8px">${esc(intro)}</p>${button(d.actionUrl, label)}<p style="font-size:13px;color:#475569">If you weren't expecting this, you can ignore it.</p>`
+  );
+  const text = [intro, "", `${label}: ${d.actionUrl}`, "", "If you weren't expecting this, you can ignore it."].join("\n");
+  return { subject: `You've been invited to ${d.businessName}`, html, text };
+}
+
+export function renderEmail(template: Template, data: Record<string, unknown>): Rendered {
+  switch (template) {
+    case "booking_confirmed":
+      return confirmed(data as unknown as BookingMailData);
+    case "booking_cancelled":
+      return cancelled(data as unknown as BookingMailData);
+    case "booking_recovery":
+      return recovery(data as unknown as RecoveryMailData);
+    case "staff_invite":
+      return staffInvite(data as unknown as StaffInviteMailData);
+    default:
+      throw new Error(`Template not implemented yet: ${template}`);
+  }
+}

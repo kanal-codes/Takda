@@ -5,9 +5,9 @@
 | | |
 |---|---|
 | **Author** | Arendiem 3 |
-| **Version** | 0.4 (draft) |
-| **Date** | November 27, 2026 |
-| **Status** | In development (database, availability engine and booking API built and tested); assumption-based (no stakeholder interviews) |
+| **Version** | 0.9 (draft) |
+| **Date** | December 1, 2026 |
+| **Status** | In development. Weeks 1 to 7 built and checked in the browser (database, availability engine, booking API, calendar and booking flow, email, manage, cancel, recover, dashboard, setup wizard, closures, staff). Week 8 (QR check-in) is next. Assumption-based (no stakeholder interviews) |
 | **Target area** | Makilala and Kidapawan, Cotabato (private businesses only, no LGU systems) |
 
 ### Change log
@@ -18,6 +18,11 @@
 | 0.2 | AI integration removed from scope (section 11) |
 | 0.3 | Applied an external review (accepted, modified and deferred items are listed in Appendix B). Added: staff membership model, staff-created bookings, hardened schema (buffers, overnight hours, idempotency, audit fields), booking state machine, API contracts and error codes, rate limiting, spam control, privacy and retention, a validation protocol that needs no interviews, revised metrics and timeline, and a decisions log (section 22) |
 | 0.4 | As-built update after the core engine (weeks 3 and 4). Next.js 16 with `proxy.ts` and Cache Components off; explicit table grants (9.5); public reads served by server routes only; slot grid anchored to opening time, touching windows merged, and `computeSlots` emits in-hours slots only (FR-5); new error codes `INVALID_INPUT`, `INVALID_BODY`, `INTERNAL`; additive response fields (`open`, alternatives on other resources); spam-control notes (8.3); integrity-test evidence (15, 18.1); decisions log entries for 2026-11-26 and 2026-11-27 |
+| 0.5 | As-built update after the week 5 calendar UI and customer booking flow: public venue page at `/v/[slug]`, signed form token and its two error codes (`FORM_EXPIRED`, `TOO_FAST`), `GET /api/booking-form-token`, selection rules for fixed and flexible lengths (FR-15), spam-control notes (8.3), open question 7, decisions log entries for 2026-11-27 |
+| 0.6 | As-built update after week 6: `NotificationChannel` with a Brevo adapter, confirmation email with `.ics`, `GET /api/bookings/[code]/public`, `POST /api/bookings/[code]/cancel`, `POST /api/bookings/recover`, `/manage/[code]`, the manage token carried in the URL fragment, recovery that issues a new token, new template `booking_recovery`, `timezone` added to the public status response, lifecycle test, decisions log entries for 2026-11-29 |
+| 0.7 | As-built update after week 7a: sign-in, dashboard day view, staff quick-add, print day sheet, staff cancel through `POST /api/bookings/[code]/transition` (keyed by code, not id), pure staff state machine, `/login` and proxy redirects, decisions log entries for 2026-11-29 |
+| 0.8 | As-built update after week 7b: setup wizard with six templates and a live calendar preview, settings page, closures (blackouts), staff invites and revocation, owner-only API routes, `staff_invite` template, `/auth/confirm` and `/auth/set-password`, decisions log entries for 2026-11-30 |
+| 0.9 | Status and evidence update: weeks 5 to 7 verified by the automated scripts and by manual browser checks; verification log added to 18.1; progress note added to section 17 |
 
 > **Name:** *Takda* means "set" or "appointed" in Filipino, as in a fixed time. Tagline: *"Sakto ang oras."*
 
@@ -135,10 +140,11 @@ A reviewer will ask why an owner shouldn't just use Messenger, Calendly or a sal
 | Customer | None by design; holds no row anywhere | View availability and book. Authority comes from two tokens only: `code` (low risk, identifies a booking) and `manage_token` (high risk, emailed, stored only as a hash) |
 
 ### 4.2 Staff invitation flow
-1. The owner enters a staff email at `/dashboard/staff`; the server inserts a `staff_invites` row.
-2. The server calls the Supabase admin invite API (`inviteUserByEmail`).
-3. On first login, a callback looks up `staff_invites` by the user's email, inserts the `business_members` row with `role = 'staff'`, and sets `accepted_at`.
-4. Revoking staff deletes the `business_members` row. Access ends immediately because every policy goes through `is_member()`.
+1. The owner enters a staff email at `/dashboard/staff`; the server inserts a `staff_invites` row (email lowercased; 3 invites per address per hour).
+2. The server makes sure an auth user exists (`createUser` with the email pre-confirmed) and generates a recovery link. Takda sends the email itself through the notification layer (template `staff_invite`), not Supabase's own mailer. A person who has never signed in gets a "set your password" link; an existing user gets a plain sign-in link.
+3. The set-password link opens `/auth/confirm`, which shows a button and only then posts to `/auth/verify`, because mail scanners open links and would use up a one-time token. `/auth/verify` exchanges the token for a session and redirects to `/auth/set-password`.
+4. Whenever a signed-in, email-confirmed user loads the dashboard, any pending `staff_invites` for their email become `business_members` rows with `role = 'staff'` and `accepted_at` is set. A mistyped address therefore gives nobody access.
+5. Revoking staff deletes the `business_members` row and the invite row. Access ends immediately because every policy and route goes through membership. Owners cannot be removed here. A pending invite can be cancelled.
 
 ---
 
@@ -199,7 +205,7 @@ If any week slips, cut in this order: **(1) Leaflet map, (2) reminders, (3) appr
 | C4 | I receive a confirmation email. | Includes details, a calendar file, a manage link and (v1) a QR code |
 | C5 | I can cancel within the allowed window. | After the cutoff, cancellation is refused with an explanation |
 | C6 | *(retired in v0.2; was the AI booking box)* | |
-| C7 | If I lose my confirmation email, I can get my booking links again using my email. | Always returns the same response whether or not bookings exist |
+| C7 | If I lose my confirmation email, I can get my booking links again using my email. | Always returns the same response whether or not bookings exist. New links are emailed and replace the old ones, because only the token hash is stored |
 
 ### Staff
 Staff can do O5, O6, O7 and O8. Additionally:
@@ -217,7 +223,7 @@ Staff can do O5, O6, O7 and O8. Additionally:
 - **FR-1** Each business has a configurable timezone (default `Asia/Manila`).
 - **FR-2** Resources, services and rules are stored as data; no business-specific logic in code.
 - **FR-3** Opening hours may be set per business or overridden per resource. Multiple windows per weekday are allowed (several rows). Overnight windows use `close_day_offset = 1`.
-- **FR-4** Five setup templates ship as seed data (court, clinic, salon, hall, study room); the wizard pre-fills from one and everything remains editable.
+- **FR-4** Five setup templates ship as seed data (court, clinic, salon, hall, study room), plus a blank one; the wizard pre-fills from one and everything remains editable. Templates are TypeScript constants (`src/lib/venue/templates.ts`), not database rows. Prices are left blank for the owner to set, and no template turns on approval mode until that module exists. The wizard shows a live calendar preview computed from the unsaved draft with the same `computeSlots` function the public calendar uses.
 
 ### 7.2 Availability and booking
 - **FR-5** Availability is computed on the server by a pure function (`computeSlots`) from opening windows, blackout ranges, held booking ranges, business rules and the current time. It is unit-tested without a database. Slots are laid out from each window's opening time in steps of `slot_minutes` (so a venue opening at 08:30 gets 08:30, 09:30, ...), windows that touch or overlap are merged so a booking can cross a split-shift boundary, and only slots inside opening hours are emitted: the calendar paints the gaps as "Closed". A companion pure function, `validateBookingRange`, applies the FR-8 rule checks (alignment, duration, hours, blackouts, lead time, max advance); overlap with other bookings is left to the database.
@@ -274,14 +280,14 @@ A `pending` booking **holds the slot** and participates in the exclusion constra
 | Selected | Outlined | |
 | Your booking | Blue | "Yours" |
 
-- **FR-15** Selecting a range of adjacent available slots creates one booking; the UI prevents selecting across unavailable slots.
+- **FR-15** Selecting a range of adjacent available slots creates one booking; the UI prevents selecting across unavailable slots. With a service selected, one tap picks the start and the length is the service length. Without services, the first tap picks the minimum length, a later tap on the same run extends or trims it up to the maximum, and any other tap starts over. A selection never crosses a reserved, turnover, blocked or closed slot.
 - **FR-16** Staff quick-add: tapping a free slot in the dashboard opens a short form (name, phone, optional email, service).
 
 ### 7.4 Notifications
 - **FR-17** All notifications go through one `NotificationChannel` interface (section 10).
 - **FR-18** MVP ships an **email adapter**; an **SMS adapter** can be added without changes to booking code.
 - **FR-19** Every attempt is recorded in `notification_log` (with `business_id`), including status and provider response. A failed notification never fails a booking.
-- **FR-20** Templates: booking confirmed (with `.ics`), booking cancelled, reminder, and (v1) request received, approved, declined and expired.
+- **FR-20** Templates: booking confirmed (with `.ics`), booking cancelled, booking recovery, reminder, and (v1) request received, approved, declined and expired.
 - **FR-21** The `.ics` attachment contains the booking time, venue name and address, a UID equal to the booking ID, and no personal data.
 - **FR-22** No notification is attempted when the booking has no email.
 
@@ -331,11 +337,12 @@ Cron routes require a shared secret header and are safe to run more than once.
 | Route | Purpose |
 |---|---|
 | `GET /api/availability?resourceId=&from=` | Slots with state for a week |
+| `GET /api/booking-form-token` | Signed timestamp issued when the booking form opens (spam control, 8.3) |
 | `POST /api/bookings` | Create a booking (customer or staff path) |
 | `GET /api/bookings/[code]/public` | Minimal public status (no personal data) |
 | `POST /api/bookings/[code]/cancel` | Cancel with a manage token |
 | `POST /api/bookings/recover` | Re-issue manage links by email |
-| `POST /api/bookings/[id]/transition` | Staff actions: approve, decline, cancel, no_show |
+| `POST /api/bookings/[code]/transition` | Staff actions: approve, decline, cancel, no_show (keyed by booking code) |
 | `POST /api/checkin` | Staff scan check-in (v1) |
 | `GET /api/bookings/[code]/qr.png` | QR image for the email (v1) |
 | `GET /api/cron/*` | Scheduled jobs (secret header) |
@@ -352,7 +359,8 @@ GET /api/availability?resourceId=<uuid>&from=<YYYY-MM-DD>
 POST /api/bookings
 Headers: Idempotency-Key: <uuid>
 Body: { businessSlug, resourceId, serviceId?, start, durationMinutes?,
-        customerName, customerEmail?, customerPhone?, notes?, honeypot: "" }
+        customerName, customerEmail?, customerPhone?, notes?, honeypot: "",
+        formToken }   (formToken: customer path only; staff path does not send one)
 201 → { code, during: { start, end }, status, manageUrl? }   (manageUrl only if an email exists)
 200 → existing booking (idempotent replay; no manageUrl, because only the token's hash is stored)
 409 → { error: "SLOT_TAKEN", message, alternatives: [{ start, end }] }   (up to 3)
@@ -360,11 +368,11 @@ Body: { businessSlug, resourceId, serviceId?, start, durationMinutes?,
 429 → { error: "RATE_LIMITED", retryAfter }
 
 GET /api/bookings/[code]/public
-200 → { businessName, resourceName, start, end, status }   (nothing else, ever)
+200 → { businessName, resourceName, timezone, start, end, status }   (nothing else, ever)
 
 POST /api/bookings/[code]/cancel      Body: { manageToken }
 POST /api/bookings/recover            Body: { businessSlug, email } → always 200, empty body
-POST /api/bookings/[id]/transition    Body: { action }   (staff session required)
+POST /api/bookings/[code]/transition  Body: { action }   (staff session required)
 POST /api/checkin                     Body: { code }     (staff session required)
 ```
 
@@ -385,6 +393,8 @@ POST /api/checkin                     Body: { code }     (staff session required
 | `FORBIDDEN_NOT_MEMBER` | 403 | Session is not a member of this business |
 | `NOT_FOUND` | 404 | Unknown code or token |
 | `RATE_LIMITED` | 429 | Bucket exhausted |
+| `FORM_EXPIRED` | 422 | Form token missing, invalid or older than 2 hours; the client fetches a new token |
+| `TOO_FAST` | 422 | Form token younger than 3 seconds; the client waits at least 3.2 seconds before submitting, so a person never sees this |
 | `INVALID_INPUT` | 422 | Malformed field (name, email, phone, ids, timestamp, unknown resource or service); includes `field` |
 | `INVALID_BODY` | 400 | Request body is not valid JSON |
 | `INTERNAL` | 500 | Unexpected failure; never used for a slot conflict |
@@ -393,7 +403,7 @@ POST /api/checkin                     Body: { code }     (staff session required
 
 ### 8.3 Security basics
 - Row Level Security on every table; the policy matrix is in section 9.3.
-- Customers act only through the `code` and `manage_token`. The manage token is 32 random bytes, emailed only, stored as a SHA-256 hash, and cleared when the booking ends. It never appears in a QR code.
+- Customers act only through the `code` and `manage_token`. The manage token is 32 random bytes, emailed only, stored as a SHA-256 hash, and cleared when the booking ends. It never appears in a QR code. The emailed link carries it in the URL fragment (`/manage/{code}#token=...`), which browsers do not send to servers, so it stays out of access logs and referrers.
 - API keys (Brevo, Supabase service role, cron secret) live in server-side environment variables only.
 - **Rate limits** (fixed window, per hashed key):
 
@@ -405,7 +415,7 @@ POST /api/checkin                     Body: { code }     (staff session required
 | `checkin:code` | booking code | 10 | 1 min |
 | `recover:email` | email hash | 3 | 60 min |
 
-- **Spam control on guest booking** (all free): a hidden honeypot field (a filled value gets a fake success and no insert), a minimum time-to-submit of 3 seconds (signed timestamp), the rate limits above, and a cap on active future bookings per email (default 3). A CAPTCHA such as Cloudflare Turnstile is deferred. The minimum time-to-submit check is deferred until the booking form exists, because it needs a signed timestamp issued by the page. The rate limiter fails open if its own database call errors, and a development-only switch (`RATE_LIMIT_DISABLED=true`, ignored in production) exists for the concurrency test.
+- **Spam control on guest booking** (all free): a hidden honeypot field (a filled value gets a fake success and no insert), a minimum time-to-submit of 3 seconds (signed timestamp), the rate limits above, and a cap on active future bookings per email (default 3). A CAPTCHA such as Cloudflare Turnstile is deferred. The minimum time-to-submit check uses a signed token (`<issuedAtMs>.<HMAC-SHA256>`, secret in `FORM_TOKEN_SECRET`) issued by `GET /api/booking-form-token` when the booking dialog opens: under 3 seconds returns `TOO_FAST`, over 2 hours or invalid returns `FORM_EXPIRED`. The token proves elapsed time only and is not authority for anything else. The rate limiter fails open if its own database call errors, and a development-only switch (`RATE_LIMIT_DISABLED=true`, ignored in production) turns off the rate limits and the form-token check for the concurrency test.
 
 ---
 
@@ -669,7 +679,7 @@ interface NotificationChannel {
   send(input: {
     to: string;
     template: 'booking_confirmed' | 'booking_cancelled' | 'reminder' |
-              'request_received' | 'request_approved' | 'request_declined' | 'request_expired';
+              'booking_recovery' | 'request_received' | 'request_approved' | 'request_declined' | 'request_expired';
     data: Record<string, unknown>;
     attachments?: { filename: string; contentType: string; content: string }[];
   }): Promise<{ ok: boolean; providerId?: string; error?: string }>;
@@ -807,6 +817,8 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | 11 | Validation | Usability tests, SUS, performance and concurrency tests, 10-venue tabulation |
 | 12 | Delivery | Bug fixes, documentation, seed demo data, **recorded demo video**, final paper |
 
+**Progress (2026-12-01):** weeks 1 to 7 are built and checked in the browser. Next is week 8 (QR check-in).
+
 ---
 
 ## 18. Testing and Validation Plan
@@ -816,11 +828,23 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | Level | What to test |
 |---|---|
 | Unit (`computeSlots`) | Overnight window, midnight-spanning booking, split shifts, buffer after booking, lead time, max advance, blackout overlap, slot alignment, timezone boundaries |
-| Integration | Booking → email logged → cancel → slot freed; staff path bypasses lead time but not overlap; idempotent replay returns the original; `23P01` → 409 with alternatives; rate limit returns 429; recover always returns 200; public endpoint returns only the allowed fields |
+| Integration (`scripts/lifecycle-test.mjs`, `npm run test:lifecycle`) | Booking → email logged → cancel → slot freed; staff path bypasses lead time but not overlap; idempotent replay returns the original; `23P01` → 409 with alternatives; rate limit returns 429; recover always returns 200; public endpoint returns only the allowed fields |
 | Concurrency | 50 simultaneous bookings on one slot (exactly 1 succeeds); adjacent bookings inside the buffer (rejected). `scripts/concurrency-test.mjs`, run in `db` mode (straight at Postgres) and `api` mode (through `POST /api/bookings`) |
 | End-to-end | Customer books and cancels; staff creates a phone booking; staff checks in with a QR (Playwright if feasible, otherwise a manual checklist) |
 | Accessibility | Lighthouse, keyboard-only booking, grayscale check of the calendar |
 | Usability | 5 to 8 classmates with timed tasks and SUS |
+
+### 18.2 Verification log
+
+| Check | Result | Stage |
+|---|---|---|
+| Unit tests (`npm test`) | 12 files, 115 tests passing | Weeks 3 to 7 |
+| `npm run test:db` and `test:api` (50 simultaneous bookings, buffer) | Passed in both modes: 1 success, 49 conflicts, 0 errors | Week 4 (2026-11-27) |
+| `npm run test:lifecycle` (book, email logged, cancel, slot freed, recover, cutoff) | 16 of 16 passed | Week 6 |
+| `npm run test:staff` (staff booking without email, access control, cancel and audit) | 11 of 11 passed | Week 7a |
+| `npm run test:owner` (create and edit venue, closures, staff invite, claim, revoke) | 30 of 32 on the first run. The 2 failures were an invalid phone number in the test data, not the app; the script is corrected | Week 7b |
+| Manual browser checks by the author: booking flow, confirmation email with calendar file, manage link and cancel, dashboard, setup wizard and preview, closures, staff invite | Working | Weeks 5 to 7 (2026-12-01) |
+| Timed usability tests, SUS, Lighthouse, load test | Not done yet | Week 11 |
 
 ---
 
@@ -828,8 +852,8 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 
 | Business | Resources | Services | Key settings |
 |---|---|---|---|
-| Pickleball court | Court 1-3 | 1-hour rental | 60-min slots, evening peak, rain blackouts |
-| Dental or vet clinic | Dentist or chair | Cleaning (30 min), extraction (60 min) | Approval mode on, 10-min buffer, reminder emails |
+| Pickleball court | Court 1-3 | None (the customer chooses the length) | 60-min slots, evening peak, rain blackouts |
+| Dental or vet clinic | Dentist or chair | Cleaning (30 min), extraction (60 min) | 10-min buffer, reminder emails; approval mode once it exists |
 | Salon or barbershop | Stylists | Haircut, color, treatment | Variable durations, per-stylist hours |
 | Function hall or resort | Hall or cottage | Half-day, overnight | Overnight window (`close_day_offset = 1`), long advance window, deposit later |
 | Study room | Rooms | 1-2 hour blocks | Short lead time, no approval |
@@ -844,6 +868,7 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 4. Will the demo be hosted publicly or shown locally?
 5. How will the adviser expect validation evidence without stakeholder interviews?
 6. Which SMS provider, if any, to demonstrate with trial credits?
+7. When a business defines services, should a customer still be able to book a longer custom length? The public page offers a custom length only when the business has no services (the court template has none for this reason). Allowing both needs a per-business setting (a schema change). Staff always have a custom length in quick-add.
 
 ---
 
@@ -915,4 +940,30 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | 2026-11-27 | Rate limiter fails open; dev-only `RATE_LIMIT_DISABLED` flag for the concurrency test | A database error should not become a self-inflicted booking block; the flag is ignored in production |
 | 2026-11-27 | Minimum time-to-submit spam check deferred to the booking form | Needs a signed timestamp issued by the page |
 | 2026-11-27 | Vitest installed together with `@types/node@24` | The generated `@types/node@20` conflicted with Vitest's peer dependency |
+| 2026-11-27 | Public venue page lives at `/v/[slug]`; light theme only for now | Avoids clashing with future top-level routes (`/login`, `/dashboard`); slot colors were chosen and checked for light backgrounds only |
+| 2026-11-27 | Minimum time-to-submit enforced with a signed token from `GET /api/booking-form-token`; `TOO_FAST` is an honest 422, not a fake success | A real person with autofill could submit in under 3 seconds; a silent fake success would lose their booking. The client waits 3.2 s so it never triggers |
+| 2026-11-27 | The 201 response's `manageUrl` is not shown on screen; the success panel shows the booking code only | The manage token is emailed only (8.3). Until the email step exists in week 6, the token is not retrievable |
+| 2026-11-27 | Calendar paints closed hours from the gaps between emitted slots, not from `open` | Same result for the grid, and keeps the layout code pure and testable; `open` stays in the response for other consumers |
+| 2026-11-27 | Availability refetches every 60 s while the tab is visible | Another customer's booking shows up without a reload; stays well under the `public:ip` limit |
 | 2026-11-27 | Added `INVALID_INPUT`, `INVALID_BODY`, `INTERNAL`; added `open` to the availability response; alternatives may carry `resourceId` and `resourceName` | The original contract had no code for malformed input; the calendar needs the open intervals to paint closed hours |
+| 2026-11-29 | The Tailwind Turbopack loader is registered in `next.config.ts` | It was installed but never wired, so no utility class was generated. The `Unknown at rule: @theme` warning is the symptom |
+| 2026-11-29 | The manage token travels in the URL fragment, not the query string | A fragment is never sent to the server, so the token stays out of logs; the manage page reads it in the browser |
+| 2026-11-29 | Recovery issues a new manage token per upcoming booking and emails the new links | Only the hash is stored, so the old token cannot be re-sent; replacing it also invalidates a leaked link |
+| 2026-11-29 | Emails, cancellation notices and the recovery lookup run in `after()` | The response is not delayed by Brevo, and recovery timing does not reveal whether an address has bookings |
+| 2026-11-29 | Public status response gains `timezone` | The manage page must show the venue's local time; a timezone is not personal data |
+| 2026-11-29 | Pending (approval mode) bookings send no email yet | The `request_received` template belongs to the approval-mode step in week 9; approval mode is off by default |
+| 2026-11-29 | The staff transition route is `/api/bookings/[code]/transition`, not `[id]` | Next requires one dynamic segment name per path level and the public and cancel routes already use `[code]`; the code is unique |
+| 2026-11-29 | Dashboard auth is checked in a data access layer (`loadDashboard`) called by each page, with `proxy.ts` as an optimistic redirect only | Next's guidance: layouts do not re-run on navigation, so the real check must sit next to the data; RLS is the last line |
+| 2026-11-29 | Dashboard reads use the session client (RLS applies); writes go through server routes after a membership check | Exercises the policy matrix on reads and keeps one audited path for changes |
+| 2026-11-29 | Staff quick-add reuses `POST /api/bookings`, with a custom length always offered to staff even when services exist | One booking path for every channel (wedge 2); staff need flexibility the public flow does not give (open question 7) |
+| 2026-11-29 | Print day sheet is `/dashboard/day?print=1`, omitting cancelled and declined bookings | A paper sheet is for who is expected; released slots would only clutter it |
+| 2026-11-30 | Templates are TypeScript constants; the court template has no services | One place to edit, unit-tested for validity; with no services the customer chooses the length, which answers open question 7 for courts |
+| 2026-11-30 | No template enables approval mode, and the wizard does not offer it | Approve and decline buttons and the request emails arrive in week 9; a pending booking now would be stuck |
+| 2026-11-30 | The wizard previews the draft with `computeSlots` in the browser | Satisfies UX-5 without saving anything; the preview and the public calendar cannot disagree |
+| 2026-11-30 | Removing a resource or service deactivates it instead of deleting it | Past bookings reference them; public reads already show active rows only |
+| 2026-11-30 | New opening hours are inserted before the old rows are deleted | A failure mid-save never leaves a venue with no hours |
+| 2026-11-30 | The venue web address (`slug`) cannot be edited after creation | Shared links and QR posters keep working |
+| 2026-11-30 | Staff invites are emailed by Takda (Brevo) and membership is created when the invitee next loads the dashboard | Supabase's default mailer is heavily limited on the free plan; claiming at load time means a typo gives nobody access |
+| 2026-11-30 | The emailed invite link opens a confirm page with a button before using the token | Mail scanners open links and would consume a one-time token |
+| 2026-11-30 | Any signed-in user may create a venue; public sign-ups must stay disabled in Supabase | There is no sign-up page, so accounts are created by an admin or by invite; leaving sign-ups on would let anyone create venues |
+| 2026-11-30 | Only owners see Settings, Closures and Staff; every matching API route checks the owner role | Matches the permission table in 4.1 |

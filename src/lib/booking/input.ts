@@ -87,7 +87,7 @@ export function parseBookingInput(body: unknown, opts: { staff: boolean }): Pars
   if (!customerName) return fail("customerName", "Please enter your name.");
   if (customerName.length > 100) return fail("customerName", "That name is too long.");
 
-  let customerEmail = optionalString(b.customerEmail)?.toLowerCase();
+  const customerEmail = optionalString(b.customerEmail)?.toLowerCase();
   if (customerEmail && (customerEmail.length > 254 || !EMAIL.test(customerEmail))) {
     return fail("customerEmail", "That email address doesn't look right.");
   }

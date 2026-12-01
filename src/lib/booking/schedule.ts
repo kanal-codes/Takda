@@ -33,6 +33,11 @@ export interface Service {
   duration_minutes: number;
 }
 
+export interface PublicService extends Service {
+  name: string;
+  price_php: number | null;
+}
+
 export function rulesOf(b: Business): BookingRules {
   return {
     slotMinutes: b.slot_minutes,
@@ -92,6 +97,17 @@ export async function getActiveService(
   return (data as Service | null) ?? null;
 }
 
+export async function getActiveServices(admin: SupabaseClient, businessId: string) {
+  const { data } = await admin
+    .from("services")
+    .select("id,name,duration_minutes,price_php")
+    .eq("business_id", businessId)
+    .eq("active", true)
+    .order("duration_minutes")
+    .order("name");
+  return (data as PublicService[] | null) ?? [];
+}
+
 /** Is this signed-in user an owner or staff member of the business? */
 export async function isMemberOf(admin: SupabaseClient, businessId: string, userId: string) {
   const { data } = await admin
@@ -101,6 +117,16 @@ export async function isMemberOf(admin: SupabaseClient, businessId: string, user
     .eq("user_id", userId)
     .maybeSingle();
   return data !== null;
+}
+
+export async function roleIn(admin: SupabaseClient, businessId: string, userId: string) {
+  const { data } = await admin
+    .from("business_members")
+    .select("role")
+    .eq("business_id", businessId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return (data?.role as "owner" | "staff" | undefined) ?? null;
 }
 
 /**

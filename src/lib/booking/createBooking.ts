@@ -1,11 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { validateBookingRange } from "../availability";
+import { sendConfirmation } from "../notify/bookingMail";
 import { findAlternatives } from "./alternatives";
 import { generateBookingCode, generateManageToken, sha256Hex } from "./codes";
+import { checkFormToken } from "./formToken";
 import { isHoneypotFilled, parseBookingInput } from "./input";
-import { getClientIp, rateLimit } from "./rateLimit";
+import { getClientIp, rateLimit, spamChecksDisabled } from "./rateLimit";
 import { formatRange, parseRange } from "./range";
 import {
   getActiveResources,
@@ -23,7 +25,7 @@ function err(status: number, error: string, message: string, extra: object = {})
   return NextResponse.json({ error, message, ...extra }, { status });
 }
 
-type BookingRow = { code: string; during: string; status: string };
+type BookingRow = { id?: string; code: string; during: string; status: string };
 
 function bookingBody(row: BookingRow, manageUrl?: string) {
   const r = parseRange(row.during);
@@ -108,6 +110,24 @@ export async function handleCreateBooking(request: Request): Promise<Response> {
         { code: generateBookingCode(), during: null, status: "confirmed" },
         { status: 201 }
       );
+    }
+
+    if (!spamChecksDisabled()) {
+      const secret = process.env.FORM_TOKEN_SECRET;
+      if (!secret) {
+        console.error("FORM_TOKEN_SECRET is not set");
+        return err(500, "INTERNAL", "Something went wrong. Please try again.");
+      }
+      const token = (body as Record<string, unknown>).formToken;
+      const verdict = checkFormToken(token, Date.now(), secret);
+      if (verdict === "too_fast") {
+        return err(422, "TOO_FAST", "That was quick. Please try again.", { field: "formToken" });
+      }
+      if (verdict !== "ok") {
+        return err(422, "FORM_EXPIRED", "This form timed out. Please try again.", {
+          field: "formToken",
+        });
+      }
     }
   }
 
@@ -206,16 +226,30 @@ export async function handleCreateBooking(request: Request): Promise<Response> {
             : null,
         created_by: staff ? userId : null,
       })
-      .select("code,during,status")
+      .select("id,code,during,status")
       .single();
 
     if (!error) {
       const base = process.env.NEXT_PUBLIC_BASE_URL ?? "";
-      const manageUrl = manageToken
-        ? `${base}/manage/${code}?token=${manageToken}`
-        : undefined;
-      // Confirmation email is wired in the notifications step.
-      return NextResponse.json(bookingBody(data as BookingRow, manageUrl), { status: 201 });
+      const manageUrl = manageToken ? `${base}/manage/${code}#token=${manageToken}` : undefined;
+      const row = data as BookingRow;
+
+      /* Pending requests get their own email in the approval-mode step. */
+      if (manageUrl && input.customerEmail && status === "confirmed" && row.id) {
+        const range = parseRange(row.during);
+        const bookingId = row.id;
+        const to = input.customerEmail;
+        after(() =>
+          sendConfirmation(admin, {
+            business,
+            resourceName: resource.name,
+            booking: { id: bookingId, code, start: range.start, end: range.end },
+            to,
+            manageUrl,
+          })
+        );
+      }
+      return NextResponse.json(bookingBody(row, manageUrl), { status: 201 });
     }
 
     // Someone took the slot first (exclusion constraint): never a 500.

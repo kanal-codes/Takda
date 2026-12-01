@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 // Crockford base32 without I, L, O, U (PRD FR-10). 32 symbols, so masking a
 // random byte with 31 is perfectly uniform (no modulo bias).
@@ -18,4 +18,11 @@ export function generateManageToken(): string {
 
 export function sha256Hex(value: string): string {
   return createHash("sha256").update(value).digest("hex");
+}
+
+/* Constant-time comparison of two SHA-256 hex digests. */
+export function hashesMatch(a: string, b: string): boolean {
+  const x = Buffer.from(a, "hex");
+  const y = Buffer.from(b, "hex");
+  return x.length === y.length && x.length > 0 && timingSafeEqual(x, y);
 }

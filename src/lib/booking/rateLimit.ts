@@ -13,6 +13,14 @@ export function getClientIp(request: Request): string {
   return request.headers.get("x-real-ip") ?? "unknown";
 }
 
+/*
+ * Dev-only switch for the concurrency test. Turns off the rate limits and
+ * the form-token check. Ignored in production.
+ */
+export function spamChecksDisabled(): boolean {
+  return process.env.RATE_LIMIT_DISABLED === "true" && process.env.NODE_ENV !== "production";
+}
+
 /**
  * Fixed-window limiter backed by the rate_limit_hit() Postgres function.
  * Keys are hashed, never raw IPs or emails. Fails open if the database call
@@ -27,10 +35,7 @@ export async function rateLimit(
 ): Promise<RateLimitResult> {
   const retryAfter = windowSeconds - (Math.floor(Date.now() / 1000) % windowSeconds);
 
-  // Dev-only switch for the concurrency test; ignored in production.
-  if (process.env.RATE_LIMIT_DISABLED === "true" && process.env.NODE_ENV !== "production") {
-    return { allowed: true, retryAfter };
-  }
+  if (spamChecksDisabled()) return { allowed: true, retryAfter };
 
   const { data, error } = await admin.rpc("rate_limit_hit", {
     p_bucket: bucket,
