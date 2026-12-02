@@ -6,7 +6,8 @@ import RowActions from "@/components/dashboard/RowActions";
 import Shell from "@/components/dashboard/Shell";
 import { addDays, utcToLocalDate, zonedTimeToUtc } from "@/lib/availability/tz";
 import { parseRange } from "@/lib/booking/range";
-import { dateKey, formatMonthDay, formatTimeRange, formatWeekday, parseDateKey } from "@/lib/calendar/format";
+import { applyStaffAction, checkInCheck, type BookingStatus } from "@/lib/booking/stateMachine";
+import { dateKey, formatClock, formatMonthDay, formatTimeRange, formatWeekday, parseDateKey } from "@/lib/calendar/format";
 import { dashHref, loadDashboard } from "@/lib/dashboard/context";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,6 +24,7 @@ interface Row {
   status: string;
   source: string;
   notes: string | null;
+  expires_at: string | null;
 }
 
 const STATUS_TEXT: Record<string, string> = {
@@ -79,13 +81,15 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
   const printMode = first(sp.print) === "1";
 
   const supabase = await createClient();
-  const [bookingsRes, resourcesRes] = await Promise.all([
+  const [bookingsRes, resourcesRes, pendingRes] = await Promise.all([
     supabase
       .from("bookings")
-      .select("id,code,resource_id,customer_name,customer_email,customer_phone,during,status,source,notes")
+      .select("id,code,resource_id,customer_name,customer_email,customer_phone,during,status,source,notes,expires_at")
       .eq("business_id", business.id)
       .overlaps("during", `[${from.toISOString()},${to.toISOString()})`),
     supabase.from("resources").select("id,name").eq("business_id", business.id).order("name"),
+    // Unanswered requests on any day, so one on another day is not missed.
+    supabase.from("bookings").select("during").eq("business_id", business.id).eq("status", "pending").limit(100),
   ]);
 
   const resources = (resourcesRes.data ?? []) as { id: string; name: string }[];
@@ -93,8 +97,23 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
   const rows = ((bookingsRes.data ?? []) as Row[])
     .map((b) => ({ ...b, range: parseRange(b.during) }))
     .sort((a, b) => a.range.start.getTime() - b.range.start.getTime());
+  const now = new Date();
   const active = rows.filter((r) => !RELEASED.includes(r.status));
+  const pending = active.filter((r) => r.status === "pending");
+  const confirmedAndOther = active.filter((r) => r.status !== "pending");
   const released = rows.filter((r) => RELEASED.includes(r.status));
+
+  const otherDays = new Map<string, number>();
+  for (const p of (pendingRes.data ?? []) as { during: string }[]) {
+    const r = parseRange(p.during);
+    if (r.end.getTime() <= now.getTime() || (r.start.getTime() >= from.getTime() && r.start.getTime() < to.getTime())) continue;
+    const k = dateKey(utcToLocalDate(r.start, tz));
+    otherDays.set(k, (otherDays.get(k) ?? 0) + 1);
+  }
+  const otherPending = [...otherDays.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(0, 6)
+    .map(([k, count]) => ({ key: k, count, label: formatMonthDay(parseDateKey(k)) }));
 
   const longDate = `${formatWeekday(date, "long")}, ${formatMonthDay(date)}, ${date.year}`;
   const href = (k: string, extra: Record<string, string> = {}) =>
@@ -135,6 +154,49 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
       </main>
     );
   }
+
+  const card = (r: (typeof rows)[number]) => (
+      <li key={r.id} className="rounded-lg border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-base font-semibold">{formatTimeRange(r.range.start, r.range.end, tz)}</p>
+            <p className="text-sm text-slate-700">{names.get(r.resource_id) ?? "Resource"}</p>
+          </div>
+          <span
+            className={`rounded-full border px-3 py-0.5 text-xs font-medium ${
+              r.status === "pending" ? "border-marigold bg-marigold text-ink" : "border-input bg-white"
+            }`}
+          >
+            {STATUS_TEXT[r.status] ?? r.status}
+          </span>
+        </div>
+        <p className="mt-2 font-medium">{r.customer_name}</p>
+        <p className="text-sm text-slate-700">
+          {r.customer_phone && (
+            <a className="underline" href={`tel:${r.customer_phone}`}>
+              {r.customer_phone}
+            </a>
+          )}
+          {r.customer_phone && r.customer_email && " · "}
+          {r.customer_email}
+        </p>
+        <p className="mt-1 text-xs text-slate-600">
+          {r.source === "staff" ? "Added by staff" : "Booked online"} · code {r.code}
+        </p>
+        {r.notes && <p className="mt-1 text-sm">Note: {r.notes}</p>}
+        {r.status === "pending" && r.expires_at && (
+          <p className="mt-1 text-sm font-medium">Answer by {formatClock(new Date(r.expires_at), tz)}, or it expires and the time is freed.</p>
+        )}
+        <div className="mt-3">
+          <RowActions
+            code={r.code}
+            status={r.status}
+            canCheckIn={checkInCheck(r.status as BookingStatus, r.range.start, r.range.end, now).ok}
+            canNoShow={applyStaffAction(r.status as BookingStatus, "no_show", r.range.end, now).ok}
+          />
+        </div>
+      </li>
+  );
 
   return (
     <Shell ctx={{ ...ctx, current: business }} active="day" title={key === todayKey ? "Today" : "Day view"} dayKey={key}>
@@ -181,42 +243,30 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
         </p>
       )}
 
-      <ul className="mt-5 space-y-3">
-        {active.map((r) => (
-          <li key={r.id} className="rounded-lg border border-slate-200 bg-white p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-base font-semibold">{formatTimeRange(r.range.start, r.range.end, tz)}</p>
-                <p className="text-sm text-slate-700">{names.get(r.resource_id) ?? "Resource"}</p>
-              </div>
-              <span
-                className={`rounded-full border px-3 py-0.5 text-xs font-medium ${
-                  r.status === "pending" ? "border-marigold bg-marigold text-ink" : "border-input bg-white"
-                }`}
-              >
-                {STATUS_TEXT[r.status] ?? r.status}
-              </span>
-            </div>
-            <p className="mt-2 font-medium">{r.customer_name}</p>
-            <p className="text-sm text-slate-700">
-              {r.customer_phone && (
-                <a className="underline" href={`tel:${r.customer_phone}`}>
-                  {r.customer_phone}
-                </a>
-              )}
-              {r.customer_phone && r.customer_email && " · "}
-              {r.customer_email}
-            </p>
-            <p className="mt-1 text-xs text-slate-600">
-              {r.source === "staff" ? "Added by staff" : "Booked online"} · code {r.code}
-            </p>
-            {r.notes && <p className="mt-1 text-sm">Note: {r.notes}</p>}
-            <div className="mt-3">
-              <RowActions code={r.code} status={r.status} />
-            </div>
-          </li>
-        ))}
-      </ul>
+      {pending.length > 0 && (
+        <section aria-labelledby="waiting" className="mt-5 rounded-2xl border-2 border-marigold bg-white p-4">
+          <h2 id="waiting" className="text-base font-semibold">
+            Waiting for your answer ({pending.length})
+          </h2>
+          <ul className="mt-3 space-y-3">{pending.map(card)}</ul>
+        </section>
+      )}
+
+      {otherPending.length > 0 && (
+        <p className="mt-4 rounded-lg border border-slate-200 bg-white p-3 text-sm text-text-body">
+          More requests are waiting on other days:{" "}
+          {otherPending.map((d, i) => (
+            <span key={d.key}>
+              {i > 0 && ", "}
+              <Link className="font-medium underline" href={href(d.key)}>
+                {d.label} ({d.count})
+              </Link>
+            </span>
+          ))}
+        </p>
+      )}
+
+      <ul className="mt-5 space-y-3">{confirmedAndOther.map(card)}</ul>
       {active.length === 0 && <p className="mt-5 rounded-lg border border-slate-200 bg-white p-6 text-center text-text-body">No bookings on this day.</p>}
 
       {released.length > 0 && (

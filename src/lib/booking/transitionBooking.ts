@@ -1,6 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendCancellation } from "../notify/bookingMail";
+import { sendCancellation, sendRequestApproved, sendRequestDeclined } from "../notify/bookingMail";
 import { parseRange } from "./range";
 import { getBusinessById, isMemberOf } from "./schedule";
 import { getSessionUserId } from "./session";
@@ -75,12 +75,18 @@ export async function handleTransition(request: Request, code: string): Promise<
     return err(409, "INVALID_TRANSITION", "This booking was just changed. Refresh and try again.");
   }
 
-  if (result.to === "cancelled" && row.customer_email) {
+  const mailKinds: Record<string, typeof sendCancellation | undefined> = {
+    cancelled: sendCancellation,
+    confirmed: row.status === "pending" ? sendRequestApproved : undefined,
+    declined: sendRequestDeclined,
+  };
+  const send = mailKinds[result.to];
+  if (send && row.customer_email) {
     const business = await getBusinessById(admin, row.business_id);
     if (business) {
       after(async () => {
         const { data: res } = await admin.from("resources").select("name").eq("id", row.resource_id).maybeSingle();
-        await sendCancellation(admin, {
+        await send(admin, {
           business,
           resourceName: (res?.name as string | undefined) ?? "Booking",
           booking: { id: row.id, code: row.code, start: range.start, end: range.end },

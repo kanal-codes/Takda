@@ -22,6 +22,11 @@ export interface VenueRules {
   cancelCutoffHours: number;
   bufferMinutes: number;
   maxActivePerEmail: number;
+  /* Approval mode: online bookings wait as "pending" until staff answer (PRD 7.2.2). */
+  requireApproval: boolean;
+  pendingHoldHours: number;
+  /* Reminder email this long before the start; 0 turns reminders off. */
+  reminderMinutes: number;
 }
 
 export interface VenueResource {
@@ -230,6 +235,10 @@ export function validateVenueConfig(input: unknown, opts: { slugRequired?: boole
     cancelCutoffHours: bounded(errors, "rules.cancelCutoffHours", "Cancellation cutoff", int(r.cancelCutoffHours), 0, 720),
     bufferMinutes: bounded(errors, "rules.bufferMinutes", "Turnover time", int(r.bufferMinutes), 0, 240),
     maxActivePerEmail: bounded(errors, "rules.maxActivePerEmail", "Active bookings per email", int(r.maxActivePerEmail), 1, 20),
+    // Older payloads (and scripts) may not send the week 9 rules: use the defaults.
+    requireApproval: r.requireApproval === true,
+    pendingHoldHours: bounded(errors, "rules.pendingHoldHours", "Hours to answer a request", int(r.pendingHoldHours ?? 4), 1, 72),
+    reminderMinutes: bounded(errors, "rules.reminderMinutes", "Reminder (minutes before)", int(r.reminderMinutes ?? 60), 0, 1440),
   };
   if (Number.isFinite(rules.slotMinutes)) {
     if (Number.isFinite(rules.minDurationMinutes) && rules.minDurationMinutes % rules.slotMinutes !== 0) {

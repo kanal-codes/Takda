@@ -1,0 +1,28 @@
+# Keep-alive (PRD 7.8): a free Supabase project pauses after a week without
+# activity, and a job inside the database cannot wake a paused project, so
+# this pings the app from outside once a day. /api/health runs a trivial
+# database query.
+#
+# Setup: in the GitHub repo go to Settings > Secrets and variables > Actions
+# and add a secret named APP_URL with the deployed address, no trailing slash
+# (for example https://takda.vercel.app).
+#
+# GitHub turns scheduled workflows off after 60 days without repository
+# activity. Push something or re-enable it under the Actions tab.
+name: keep-alive
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the health route
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then echo "APP_URL secret is not set"; exit 1; fi
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 "$APP_URL/api/health"

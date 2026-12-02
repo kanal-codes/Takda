@@ -5,9 +5,9 @@
 | | |
 |---|---|
 | **Author** | Arendiem 3 |
-| **Version** | 0.12 (draft) |
+| **Version** | 0.14 (draft) |
 | **Date** | December 1, 2026 |
-| **Status** | In development. Weeks 1 to 7 built and checked in the browser (database, availability engine, booking API, calendar and booking flow, email, manage, cancel, recover, dashboard, setup wizard, closures, staff). A side redesign (steps 1 to 4 of Site Needs) is also done; the reservation request flow is parked as a proposal (docs/Takda_Requests_Design.md). Week 8 (QR check-in) is next. Assumption-based (no stakeholder interviews) |
+| **Status** | In development. Weeks 1 to 7 built and checked in the browser (database, availability engine, booking API, calendar and booking flow, email, manage, cancel, recover, dashboard, setup wizard, closures, staff). A side redesign (steps 1 to 4 of Site Needs) is also done; the reservation request flow is parked as a proposal (docs/Takda_Requests_Design.md). Week 8 (QR code in the email, public check-in page, staff scanner, check-in and no-show) is written and awaiting its first run against Supabase; week 9 (approval mode, reminders, expire-pending, auto-complete and keep-alive) is written and awaiting its first run; week 10 (map and polish) is next. Assumption-based (no stakeholder interviews) |
 | **Target area** | Makilala and Kidapawan, Cotabato (private businesses only, no LGU systems) |
 
 ### Change log
@@ -26,6 +26,8 @@
 | 0.10 | Site redesign, steps 1 to 3 (docs/Takda_Site_Needs.md): Ink & Marigold tokens, shared public header, dashboard shell (sidebar, phone pill, menu sheet, venue switcher), landing page, restyled sign-in, forgot password (`POST /api/auth/forgot`, `password_reset` template, buckets `forgot:email` and `forgot:ip`), decisions log entries for 2026-12-01 |
 | 0.11 | Site redesign, step 4: owner-only venue creation (server check on `POST /api/dashboard/venues`, `can_create_venue` in app_metadata, `npm run grant-owner`, direct insert on `businesses` revoked), owner Payment details setting (`payment_methods`, `payment_notes`, `PUT /api/dashboard/venues/[slug]/payment`, `/dashboard/payment-details`), decisions log entries for 2026-12-01 |
 | 0.12 | Scope check: the reservation request flow (customer accounts, payments) is parked as a design proposal and stays out of the 12-week plan; work resumes at week 8 |
+| 0.13 | As-built update after week 8: QR image route, QR in the confirmation email, public `/checkin/[code]`, staff scanner at `/dashboard/checkin` with typed-code fallback, `POST /api/checkin`, pure `checkInCheck` rules, Check in and No-show buttons in the day list, `test:checkin`, decisions log entries for 2026-12-02 |
+| 0.14 | As-built update after week 9: approval mode (settings and wizard fields, request emails, Approve and Decline in the day list, pending group on the day view), `reminder`, `request_received`, `request_approved`, `request_declined` and `request_expired` templates, cron routes `/api/cron/reminders` and `/api/cron/expire-pending`, SQL functions for auto-complete and the rate-limit sweep, `supabase/cron.example.sql`, keep-alive workflow, `test:jobs`, decisions log entries for 2026-12-02 |
 
 > **Name:** *Takda* means "set" or "appointed" in Filipino, as in a fixed time. Tagline: *"Sakto ang oras."*
 
@@ -226,7 +228,7 @@ Staff can do O5, O6, O7 and O8. Additionally:
 - **FR-1** Each business has a configurable timezone (default `Asia/Manila`).
 - **FR-2** Resources, services and rules are stored as data; no business-specific logic in code.
 - **FR-3** Opening hours may be set per business or overridden per resource. Multiple windows per weekday are allowed (several rows). Overnight windows use `close_day_offset = 1`.
-- **FR-4** Five setup templates ship as seed data (court, clinic, salon, hall, study room), plus a blank one; the wizard pre-fills from one and everything remains editable. Templates are TypeScript constants (`src/lib/venue/templates.ts`), not database rows. Prices are left blank for the owner to set, and no template turns on approval mode until that module exists. The wizard shows a live calendar preview computed from the unsaved draft with the same `computeSlots` function the public calendar uses.
+- **FR-4** Five setup templates ship as seed data (court, clinic, salon, hall, study room), plus a blank one; the wizard pre-fills from one and everything remains editable. Templates are TypeScript constants (`src/lib/venue/templates.ts`), not database rows. Prices are left blank for the owner to set, and no template turns on approval mode (the owner can switch it on in the wizard or settings). The wizard shows a live calendar preview computed from the unsaved draft with the same `computeSlots` function the public calendar uses.
 
 ### 7.2 Availability and booking
 - **FR-5** Availability is computed on the server by a pure function (`computeSlots`) from opening windows, blackout ranges, held booking ranges, business rules and the current time. It is unit-tested without a database. Slots are laid out from each window's opening time in steps of `slot_minutes` (so a venue opening at 08:30 gets 08:30, 09:30, ...), windows that touch or overlap are merged so a booking can cross a split-shift boundary, and only slots inside opening hours are emitted: the calendar paints the gaps as "Closed". A companion pure function, `validateBookingRange`, applies the FR-8 rule checks (alignment, duration, hours, blackouts, lead time, max advance); overlap with other bookings is left to the database.
@@ -317,6 +319,8 @@ See section 12.
 
 Cron routes require a shared secret header and are safe to run more than once.
 
+**As built (v0.14).** `GET /api/cron/reminders` and `GET /api/cron/expire-pending` need the `x-cron-secret` header to equal `CRON_SECRET` (503 if it is unset, 401 if wrong). A reminder is claimed by setting `reminder_sent_at` where it is still null, so overlapping runs cannot both send; if the email is not accepted the claim is released and the next run retries until the booking starts. Expire-pending cancels with reason `expired` only `where status = 'pending'`, so an approval at the same moment wins. Auto-complete and the rate-limit sweep are the SQL functions `takda_auto_complete()` and `takda_sweep_rate_limits()` (migration `20261202000000`, executable by the service role only). The schedules themselves are in `supabase/cron.example.sql`, which is run by hand because it needs the deployed address and the secret. Keep-alive is `.github/workflows/keep-alive.yml`, which pings `/api/health` daily and needs an `APP_URL` repository secret. Retention (v1.1) is not built.
+
 ---
 
 ## 8. System Architecture
@@ -394,7 +398,7 @@ POST /api/checkin                     Body: { code }     (staff session required
 | `PAST_SLOT` | 422 | Slot already ended |
 | `LIMIT_ACTIVE_BOOKINGS` | 422 | Too many active bookings for this email |
 | `CANCEL_CUTOFF_PASSED` | 422 | Cancellation window closed |
-| `INVALID_TRANSITION` | 409 | State machine forbids the action |
+| `INVALID_TRANSITION` | 409 | State machine forbids the action. Check-in refusals also carry `reason` (`already_checked_in`, `cancelled`, `not_confirmed`, `too_early`, `ended`) and, for `too_early`, `opensAt` |
 | `UNAUTHENTICATED` | 401 | Staff route without a session |
 | `FORBIDDEN_NOT_MEMBER` | 403 | Session is not a member of this business |
 | `NOT_FOUND` | 404 | Unknown code or token |
@@ -721,6 +725,8 @@ AI integration was removed from the scope of this capstone. It was not essential
 - **QR-5** Every check-in records `checked_in_at` and `checked_in_by`.
 - **QR-6** The scanner page uses the phone camera via `html5-qrcode`; no hardware is needed. The `checkin:code` rate limit applies.
 
+**As built (v0.13).** The QR image is `GET /api/bookings/[code]/qr.png`: it encodes `{BASE_URL}/checkin/{code}`, needs no database lookup and is cached for a year. The confirmation email embeds it as a remote image from `NEXT_PUBLIC_BASE_URL` and also prints the code, so it only shows in a real inbox when that URL is public. `/checkin/[code]` shows venue, resource, time and status to anyone, and adds the customer name and the Check in button for a signed-in member of that venue (a member who cannot check in yet sees why instead). `POST /api/checkin` is the only way to check in: it needs a session and membership, applies the QR-4 window through the pure `checkInCheck`, and updates with `where status = 'confirmed'`, so two scans at once give one success and one `already_checked_in`. The staff scanner is `/dashboard/checkin`, with a typed-code form for a damaged QR or a blocked camera. The day list has Check in and No-show buttons that call the same routes. The camera needs https or localhost, so a phone on a plain `http://192.168.x.x` address cannot scan; use the deployed site.
+
 ---
 
 ## 13. UX Requirements
@@ -825,7 +831,7 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | 11 | Validation | Usability tests, SUS, performance and concurrency tests, 10-venue tabulation |
 | 12 | Delivery | Bug fixes, documentation, seed demo data, **recorded demo video**, final paper |
 
-**Progress (2026-12-01):** weeks 1 to 7 are built and checked in the browser. Next is week 8 (QR check-in).
+**Progress (2026-12-02):** weeks 1 to 7 are built and checked in the browser. Week 8 (QR check-in) is written and waiting for its first run against Supabase. Next is week 9 (jobs and approval mode).
 
 ---
 
@@ -837,6 +843,8 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 |---|---|
 | Unit (`computeSlots`) | Overnight window, midnight-spanning booking, split shifts, buffer after booking, lead time, max advance, blackout overlap, slot alignment, timezone boundaries |
 | Integration (`scripts/lifecycle-test.mjs`, `npm run test:lifecycle`) | Booking → email logged → cancel → slot freed; staff path bypasses lead time but not overlap; idempotent replay returns the original; `23P01` → 409 with alternatives; rate limit returns 429; recover always returns 200; public endpoint returns only the allowed fields |
+| Integration (`scripts/checkin-test.mjs`, `npm run test:checkin`) | Access (401, 403, 404, 422); check-in window (too early, inside, already started, ended); repeat and simultaneous scans; cancelled and pending refusals; public check-in page hides personal data and staff see it; QR image is a PNG; scanner page; no-show after the slot and refused before |
+| Integration (`scripts/jobs-test.mjs`, `npm run test:jobs`) | Cron routes refuse a missing or wrong secret; reminders go only to confirmed bookings with an email that start inside the window, never twice; expire-pending cancels an overdue request as `expired` and leaves a fresh one; approval mode turns an online booking into a pending request with `request_received`; approve confirms with `request_approved` and a second approve is refused; decline releases with `request_declined` |
 | Concurrency | 50 simultaneous bookings on one slot (exactly 1 succeeds); adjacent bookings inside the buffer (rejected). `scripts/concurrency-test.mjs`, run in `db` mode (straight at Postgres) and `api` mode (through `POST /api/bookings`) |
 | End-to-end | Customer books and cancels; staff creates a phone booking; staff checks in with a QR (Playwright if feasible, otherwise a manual checklist) |
 | Accessibility | Lighthouse, keyboard-only booking, grayscale check of the calendar |
@@ -989,3 +997,15 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | 2026-12-01 | Payment details are columns on `businesses` (`payment_methods` jsonb up to 5 entries, `payment_notes` up to 500 characters), not a new table | One small owner-edited record per venue; no new grants needed. Staff can read it through RLS to verify payments; anon has no access and public routes select named columns |
 | 2026-12-01 | Payment methods: GCash, Maya, bank transfer (with bank name) and other; the payment window is not a setting yet | Answers open question 4 only for what is stored; the 30-minute window and bank-transfer timing are decided with the request flow |
 | 2026-12-02 | Parked the reservation request flow (customer accounts, payments, proof upload); the redesign stops after step 4 and the plan resumes at week 8 | Scope creep: the flow is larger than any single planned week and is not needed for the MVP or the capstone demo. The design is kept in docs/Takda_Requests_Design.md |
+| 2026-12-02 | The QR image route does no database lookup and has no rate limit; it only validates the code format | The image encodes a URL and reveals nothing about any booking; a lookup would turn it into a way to test which codes exist |
+| 2026-12-02 | The email embeds the QR as a remote image from `NEXT_PUBLIC_BASE_URL` and prints the code beside it; no QR block when the base URL is unset | Brevo's free plan has no inline images and data URIs are blocked by common mail clients; the printed code covers blocked images |
+| 2026-12-02 | Check-in refusals are `409 INVALID_TRANSITION` with a `reason` field, not new error codes | The contract already has the code; the scanner needs the reason to show a specific warning, and the booking summary comes back with it |
+| 2026-12-02 | The scanner is a dashboard page (`/dashboard/checkin`) with a typed-code fallback, and Check in is also a button in the day list | A camera can be denied or unavailable (it needs https), a QR can be damaged, and a customer's phone can be dead. All paths use the one `POST /api/checkin` |
+| 2026-12-02 | The login page accepts `next` for `/dashboard` and `/checkin/` paths only | A staff member who scans a QR while signed out returns to that booking after signing in; anything else is ignored to avoid open redirects |
+| 2026-12-02 | Approval mode is a venue rule (`requireApproval`, `pendingHoldHours`) in the settings page and wizard; no template turns it on; older payloads without the fields get the defaults | The columns already existed; the wizard now offers the switch because Approve, Decline and the request emails exist. Defaults keep older callers and scripts working |
+| 2026-12-02 | In the day list a pending request is answered with Approve or Decline; Cancel is only for confirmed bookings | Decline is the right word and email for a request; pending requests are grouped at the top of the day view, and requests on other days appear as links, because the separate requests page is parked |
+| 2026-12-02 | `request_received` carries the manage link; `request_approved` and `reminder` do not | Only the token's hash is stored, so a later email cannot re-issue it. Approval keeps the token, so the link in the first email still works |
+| 2026-12-02 | A reminder is claimed before it is sent and released if the email is not accepted | Two overlapping runs cannot both send, and a failed send is retried by the next run instead of being lost |
+| 2026-12-02 | Expiry is a 15-minute sweep, with no lazy check at booking time | A pending hold defaults to 4 hours, so a hold outliving its expiry by up to 15 minutes does not matter here. The payment flow, if it is ever built, needs the lazy check (docs/Takda_Requests_Design.md) |
+| 2026-12-02 | The SQL jobs are functions in a migration; the pg_cron schedules are an example file run by hand | The schedules need the deployed address and the cron secret, which must not be committed; the functions must not be callable through the Data API, so execute is revoked from `anon` and `authenticated` |
+| 2026-12-02 | Keep-alive is a daily GitHub Actions ping to `/api/health` | A job inside the database cannot wake a paused project (review item D7) |

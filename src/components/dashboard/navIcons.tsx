@@ -21,6 +21,15 @@ export function TodayIcon() {
   );
 }
 
+export function ScanIcon() {
+  return (
+    <svg {...base}>
+      <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+      <path d="M8 12h8" />
+    </svg>
+  );
+}
+
 export function SettingsIcon() {
   return (
     <svg {...base}>
@@ -113,8 +122,9 @@ export function SignOutIcon() {
   );
 }
 
-export function NavGlyph({ name }: { name: "today" | "settings" | "public" }) {
+export function NavGlyph({ name }: { name: "today" | "scan" | "settings" | "public" }) {
   if (name === "today") return <TodayIcon />;
+  if (name === "scan") return <ScanIcon />;
   if (name === "settings") return <SettingsIcon />;
   return <PublicIcon />;
 }

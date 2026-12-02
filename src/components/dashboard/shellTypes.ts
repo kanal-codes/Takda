@@ -1,6 +1,6 @@
 /** Shapes passed from the server Shell to the client ShellFrame. Plain data only. */
-export type NavKey = "day" | "settings" | "closures" | "staff" | "payment" | "new";
-export type NavIcon = "today" | "settings" | "public";
+export type NavKey = "day" | "checkin" | "settings" | "closures" | "staff" | "payment" | "new";
+export type NavIcon = "today" | "scan" | "settings" | "public";
 
 export interface NavChild {
   key: NavKey;

@@ -7,7 +7,12 @@ export const metadata: Metadata = { title: "Sign in" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { next, error } = await searchParams;
-  const target = typeof next === "string" && next.startsWith("/dashboard") ? next : "/dashboard";
+  // Only same-site paths we know: the dashboard, or a check-in page the staff member was scanning.
+  const safe = (p: string) => !p.includes("//") && !p.includes("\\") && !p.includes("..");
+  const target =
+    typeof next === "string" && safe(next) && (next.startsWith("/dashboard") || next.startsWith("/checkin/"))
+      ? next
+      : "/dashboard";
   return (
     <>
       <PublicHeader hideSignIn />

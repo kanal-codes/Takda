@@ -2,7 +2,7 @@ import { emptyWeek, type VenueConfig, type WeekHours } from "./config";
 
 /*
  * Setup templates (PRD FR-4). Prices are left blank on purpose: the owner
- * sets them. Approval mode is not offered yet, so no template turns it on.
+ * sets them. Approval mode is a setting the owner can switch on, but no template turns it on.
  */
 
 export interface VenueTemplate {
@@ -30,6 +30,9 @@ const base = {
   cancelCutoffHours: 12,
   bufferMinutes: 0,
   maxActivePerEmail: 3,
+  requireApproval: false,
+  pendingHoldHours: 4,
+  reminderMinutes: 60,
 };
 
 const resource = (name: string) => ({ name, hours: null });

@@ -43,6 +43,10 @@ export interface BookingMailData {
   timeLabel: string;
   code: string;
   manageUrl?: string;
+  /* Check-in QR image (/api/bookings/[code]/qr.png). Absolute URL so mail clients can load it. */
+  qrUrl?: string;
+  /* Approval mode: when an unanswered request expires, e.g. "Fri, Dec 4, 6 PM". */
+  holdUntil?: string;
   cancelBy?: string;
 }
 

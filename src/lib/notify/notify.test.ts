@@ -138,3 +138,50 @@ describe("password_reset template", () => {
     expect(m.text).toContain("works once");
   });
 });
+
+describe("booking_confirmed QR block", () => {
+  const base = {
+    businessName: "Test Venue", resourceName: "Court 1", dayLabel: "Fri, Dec 4", timeLabel: "4 to 5 PM", code: "7K3M9QXT",
+  };
+  it("embeds the QR image and still prints the code", () => {
+    const m = renderEmail("booking_confirmed", { ...base, qrUrl: "https://takda.test/api/bookings/7K3M9QXT/qr.png" });
+    expect(m.html).toContain('src="https://takda.test/api/bookings/7K3M9QXT/qr.png"');
+    expect(m.html).toContain("Check-in QR code for booking 7K3M9QXT");
+    expect(m.html).toContain("7K3M9QXT");
+    expect(m.text).toContain("7K3M9QXT");
+  });
+  it("leaves the QR block out when there is no public base URL", () => {
+    const m = renderEmail("booking_confirmed", base);
+    expect(m.html).not.toContain("<img");
+  });
+});
+
+describe("approval-mode and reminder emails", () => {
+  const d = {
+    businessName: "Test Venue", resourceName: "Court 1", dayLabel: "Fri, Dec 4", timeLabel: "4 to 5 PM", code: "7K3M9QXT",
+    qrUrl: "https://takda.test/api/bookings/7K3M9QXT/qr.png", manageUrl: "https://takda.test/manage/7K3M9QXT#token=abc",
+    holdUntil: "Fri, Dec 4, 8 AM",
+  };
+  it("request_received links to the manage page and says when it expires", () => {
+    const m = renderEmail("request_received", d);
+    expect(m.subject).toContain("Request received");
+    expect(m.html).toContain("#token=abc");
+    expect(m.text).toContain("Fri, Dec 4, 8 AM");
+  });
+  it("request_approved carries the QR and the code", () => {
+    const m = renderEmail("request_approved", d);
+    expect(m.subject).toContain("Confirmed");
+    expect(m.html).toContain("qr.png");
+    expect(m.text).toContain("7K3M9QXT");
+  });
+  it("declined and expired say the time is freed", () => {
+    expect(renderEmail("request_declined", d).subject).toContain("Declined");
+    expect(renderEmail("request_expired", d).html).toContain("freed");
+  });
+  it("reminder shows the details and the QR", () => {
+    const m = renderEmail("reminder", d);
+    expect(m.subject).toContain("Reminder");
+    expect(m.html).toContain("qr.png");
+    expect(m.html).toContain("Court 1");
+  });
+});

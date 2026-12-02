@@ -10,6 +10,7 @@ export type { NavKey } from "./shellTypes";
 
 const TITLES: Record<NavKey, string> = {
   day: "Today",
+  checkin: "Check-in",
   settings: "Settings",
   closures: "Closures",
   staff: "Staff",
@@ -74,6 +75,7 @@ export default async function Shell({
 
   const items: NavItem[] = [
     { id: "day", label: "Today", href: dashHref("/dashboard/day", slug), icon: "today", match: ["day"] },
+    { id: "checkin", label: "Check-in", href: dashHref("/dashboard/checkin", slug), icon: "scan", match: ["checkin"] },
     ...(owner
       ? [
           {

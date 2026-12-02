@@ -19,6 +19,9 @@ function businessColumns(c: VenueConfig) {
     cancel_cutoff_hours: c.rules.cancelCutoffHours,
     buffer_minutes: c.rules.bufferMinutes,
     max_active_per_email: c.rules.maxActivePerEmail,
+    require_approval: c.rules.requireApproval,
+    pending_hold_hours: c.rules.pendingHoldHours,
+    reminder_minutes: c.rules.reminderMinutes,
   };
 }
 
@@ -178,6 +181,9 @@ export async function loadVenueConfig(admin: SupabaseClient, businessId: string)
       cancelCutoffHours: b.cancel_cutoff_hours,
       bufferMinutes: b.buffer_minutes,
       maxActivePerEmail: b.max_active_per_email,
+      requireApproval: b.require_approval,
+      pendingHoldHours: b.pending_hold_hours,
+      reminderMinutes: b.reminder_minutes,
     },
     hours: rowsToWeek(rows.filter((r) => r.resource_id === null)),
     resources: ((res.data ?? []) as { id: string; name: string }[]).map((r) => {

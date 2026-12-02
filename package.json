@@ -12,13 +12,17 @@
     "test:api": "node --env-file=.env.local scripts/concurrency-test.mjs api",
     "test:lifecycle": "node --env-file=.env.local scripts/lifecycle-test.mjs",
     "test:staff": "node --env-file=.env.local scripts/staff-test.mjs",
+    "test:checkin": "node --env-file=.env.local scripts/checkin-test.mjs",
     "test:owner": "node --env-file=.env.local scripts/owner-test.mjs",
-    "grant-owner": "node --env-file=.env.local scripts/grant-owner.mjs"
+    "grant-owner": "node --env-file=.env.local scripts/grant-owner.mjs",
+    "test:jobs": "node --env-file=.env.local scripts/jobs-test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
+    "html5-qrcode": "^2.3.8",
     "next": "16.4.6",
+    "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1"
@@ -26,6 +30,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

@@ -183,3 +183,41 @@ describe("blackoutRange", () => {
     expect(describeBlackout(part.start, part.end, TZ)).toBe("Thu, Dec 24, 1 PM to 3 PM");
   });
 });
+
+describe("week 9 rules (approval mode and reminders)", () => {
+  it("no template turns approval mode on, and every template has the default hold and reminder", () => {
+    for (const t of TEMPLATES) {
+      const r = draftFromTemplate(t.id).rules;
+      expect(r.requireApproval, t.id).toBe(false);
+      expect(r.pendingHoldHours, t.id).toBe(4);
+      expect(r.reminderMinutes, t.id).toBe(60);
+    }
+  });
+
+  it("fills the defaults when an older payload does not send them", () => {
+    const cfg = valid();
+    const { requireApproval: _a, pendingHoldHours: _h, reminderMinutes: _r, ...older } = cfg.rules;
+    const r = validateVenueConfig({ ...cfg, rules: older });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.rules).toMatchObject({ requireApproval: false, pendingHoldHours: 4, reminderMinutes: 60 });
+  });
+
+  it("keeps approval mode on only when it is exactly true", () => {
+    const on = validateVenueConfig({ ...valid(), rules: { ...valid().rules, requireApproval: true } });
+    expect(on.ok && on.value.rules.requireApproval).toBe(true);
+    const odd = validateVenueConfig({ ...valid(), rules: { ...valid().rules, requireApproval: "yes" as unknown as boolean } });
+    expect(odd.ok && odd.value.rules.requireApproval).toBe(false);
+  });
+
+  it("bounds the hold (1 to 72 hours) and the reminder (0 to 1440 minutes)", () => {
+    const errsFor = (rules: Partial<VenueConfig["rules"]>) => {
+      const r = validateVenueConfig({ ...valid(), rules: { ...valid().rules, ...rules } });
+      return r.ok ? [] : r.errors.map((e) => e.path);
+    };
+    expect(errsFor({ pendingHoldHours: 0 })).toContain("rules.pendingHoldHours");
+    expect(errsFor({ pendingHoldHours: 73 })).toContain("rules.pendingHoldHours");
+    expect(errsFor({ reminderMinutes: -1 })).toContain("rules.reminderMinutes");
+    expect(errsFor({ reminderMinutes: 1441 })).toContain("rules.reminderMinutes");
+    expect(errsFor({ reminderMinutes: 0 })).not.toContain("rules.reminderMinutes");
+  });
+});

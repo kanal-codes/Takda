@@ -2,7 +2,7 @@ import { NextResponse, after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { validateBookingRange } from "../availability";
-import { sendConfirmation } from "../notify/bookingMail";
+import { sendConfirmation, sendRequestReceived } from "../notify/bookingMail";
 import { findAlternatives } from "./alternatives";
 import { generateBookingCode, generateManageToken, sha256Hex } from "./codes";
 import { checkFormToken } from "./formToken";
@@ -234,7 +234,23 @@ export async function handleCreateBooking(request: Request): Promise<Response> {
       const manageUrl = manageToken ? `${base}/manage/${code}#token=${manageToken}` : undefined;
       const row = data as BookingRow;
 
-      /* Pending requests get their own email in the approval-mode step. */
+      /* Approval mode: a pending request gets "request received" with its manage link. */
+      if (input.customerEmail && status === "pending" && row.id) {
+        const range = parseRange(row.during);
+        const bookingId = row.id;
+        const to = input.customerEmail;
+        const expiresAt = new Date(now.getTime() + business.pending_hold_hours * HOUR);
+        after(() =>
+          sendRequestReceived(admin, {
+            business,
+            resourceName: resource.name,
+            booking: { id: bookingId, code, start: range.start, end: range.end },
+            to,
+            manageUrl,
+            expiresAt,
+          })
+        );
+      }
       if (manageUrl && input.customerEmail && status === "confirmed" && row.id) {
         const range = parseRange(row.during);
         const bookingId = row.id;

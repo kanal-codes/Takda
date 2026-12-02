@@ -329,6 +329,30 @@ export default function ConfigForm({ mode, initial }: Props) {
           <NumField id="r-cut" label="Cancellation cutoff (hours)" hint="Customers can cancel until this long before the start." value={cfg.rules.cancelCutoffHours} onChange={(n) => patchRules({ cancelCutoffHours: n })} />
           <NumField id="r-buf" label="Turnover time (minutes)" hint="A gap after each booking, for cleaning or resetting." value={cfg.rules.bufferMinutes} onChange={(n) => patchRules({ bufferMinutes: n })} />
           <NumField id="r-act" label="Active bookings per email" hint="Stops one person holding many slots." value={cfg.rules.maxActivePerEmail} onChange={(n) => patchRules({ maxActivePerEmail: n })} />
+          <NumField id="r-rem" label="Reminder email (minutes before)" hint="Sent to customers who gave an email. 0 turns reminders off." value={cfg.rules.reminderMinutes} onChange={(n) => patchRules({ reminderMinutes: n })} />
+        </div>
+        <div className="mt-5 rounded-lg border border-slate-200 bg-white p-4">
+          <label className="flex min-h-11 items-start gap-3">
+            <input
+              id="r-appr"
+              type="checkbox"
+              className="mt-1 h-5 w-5 shrink-0 accent-slate-900"
+              checked={cfg.rules.requireApproval}
+              onChange={(e) => patchRules({ requireApproval: e.target.checked })}
+            />
+            <span>
+              <span className="block text-sm font-medium">Approve online bookings myself</span>
+              <span className="block text-xs text-slate-600">
+                Online bookings wait as requests until you or your staff approve or decline them. Bookings staff add
+                themselves are confirmed right away. Turn this off for instant booking.
+              </span>
+            </span>
+          </label>
+          {cfg.rules.requireApproval && (
+            <div className="mt-4 max-w-xs">
+              <NumField id="r-hold" label="Hours to answer a request" hint="After this the request expires and the time is freed." value={cfg.rules.pendingHoldHours} onChange={(n) => patchRules({ pendingHoldHours: n })} />
+            </div>
+          )}
         </div>
         <p className="mt-2 text-xs text-slate-600">Shortest and longest booking must be whole numbers of slots.</p>
       </section>

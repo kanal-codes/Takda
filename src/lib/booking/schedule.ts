@@ -20,6 +20,7 @@ export interface Business {
   max_active_per_email: number;
   require_approval: boolean;
   pending_hold_hours: number;
+  reminder_minutes: number;
 }
 
 export interface Resource {
@@ -52,7 +53,7 @@ export function rulesOf(b: Business): BookingRules {
 const BUSINESS_COLUMNS =
   "id,name,slug,timezone,slot_minutes,min_duration_minutes,max_duration_minutes," +
   "lead_minutes,max_advance_days,cancel_cutoff_hours,buffer_minutes," +
-  "max_active_per_email,require_approval,pending_hold_hours";
+  "max_active_per_email,require_approval,pending_hold_hours,reminder_minutes";
 
 export async function getBusinessBySlug(admin: SupabaseClient, slug: string) {
   const { data } = await admin
