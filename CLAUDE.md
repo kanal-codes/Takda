@@ -1,34 +1,34 @@
 # Takda: working notes for Claude
 
-Takda is a configurable time-slot reservation platform (courts, clinics, salons, halls) with QR check-in and swappable email/SMS notifications. It is a solo college capstone for small private venues in Makilala and Kidapawan, Cotabato.
+Takda is a configurable time-slot reservation platform (courts, clinics, salons, halls) with QR check-in and swappable email/SMS notifications, for small private venues around Makilala and Kidapawan, Cotabato. **It is a solo personal project** (it began as a college capstone, but the capstone is over: no adviser, no paper, no classmates to test with). The person working on it wants to be called "Arendiem 3".
 
-**Source of truth for requirements: `docs/Takda_PRD.md` (v0.9).** This file holds conventions and status only. If they disagree, the PRD wins; update the PRD, don't fork it.
+**Read first:** this file, then `docs/Takda_PRD.md` (v0.16; requirements, API contracts, decisions log). The PRD wins if they disagree; update it, don't fork it. Its capstone framing (paper, SUS with classmates, the 10-venue research, the week 11 and 12 timeline) is superseded by the plan in this file.
 
 ## Stack
 - Next.js 16 (App Router, TypeScript, Tailwind, `src/` layout, import alias `@/*`), npm, Node 24
 - Supabase (Postgres, Auth, RLS). Project ref: `fzcmqbqwsqqomtyxirev`
-- Vitest 5 for tests. Brevo (email), Leaflet and QR libraries come later
+- Vitest 5 for tests. Brevo (email), `qrcode` and `html5-qrcode` (check-in). Leaflet is not used
+- Hosting: Vercel (https://takda-mu.vercel.app). GitHub Actions only for the keep-alive ping
 - Next 16 specifics: middleware is `src/proxy.ts`; Cache Components are OFF (`next.config.ts`); route handlers are plain `GET`/`POST`
 
 ## Environment and delivery
 - Windows, PowerShell in the VS Code terminal. Project root `C:\Users\twili\Documents\Takda`
 - Zips are saved to `C:\Users\twili\Desktop\Takda files\files`
-- **Deliver code as a zip whose top-level folder is `Takda/` with files already at their project paths**, so it extracts straight over the project. Give the extract command:
+- **Deliver code as a zip whose top-level folder is `Takda/` with files already at their project paths**, so it extracts straight over the project. **Every time a new zip is delivered, show the extract command:**
   `Expand-Archive -Path "C:\Users\twili\Desktop\Takda files\files\<name>.zip" -DestinationPath "C:\Users\twili\Documents" -Force`
+- **Never put `package.json` or `package-lock.json` in a zip** unless a dependency really changed (once it would have removed installed packages). Give `npm install ...` or `npm pkg set ...` commands instead. Check peer dependencies before adding packages; never use `--force`
+- With each delivery also give the git lines (`git add -A`, a plain commit message, `git push origin main`). Do not end a sentence with a command: a stray full stop turned `main` into `main.` once
+- The code is usually written where there is no `node_modules` and no network, so it is only syntax-checked there. The person runs `npm test`, `npm run build` and the script tests and reports the output; ask for it rather than assuming it works
 - Git: repo `kanal-codes/Takda`, branch `main`, repo-local identity "Kanal" (global identity is a different account). If a push returns 403, clear the cached `git:https://github.com` entry with `cmdkey /delete` and sign in as the right account
 - Never ask the user to paste keys into chat. `.env.local` is gitignored; `.env.example` is committed
+- Ask at most one question at a time. The person has said scope creep is a problem: do not start parked or backlog work unless asked
 
 ## Commands
 - `npm run dev` runs the app (http://localhost:3000); `/api/health` should return `{"ok":true}`
-- `npm test` runs Vitest (currently 12 files, 115 tests, all passing)
+- `npm test` runs Vitest (15 files, 130 tests passing before weeks 9 and 10; run it for the current count). `npm run build` must stay clean
 - `npm run test:db` and `npm run test:api` run the integrity tests (50 simultaneous bookings, buffer rules). API mode needs `RATE_LIMIT_DISABLED=true` in `.env.local` (this also skips the form-token check) and the dev server running; remove the flag afterwards
+- `npm run test:lifecycle`, `test:staff`, `test:owner`, `test:checkin`, `test:jobs`: integration tests that need the dev server (`test:jobs` also needs `CRON_SECRET`; `test:owner` sends one Brevo email to a takda.test address; `test:lifecycle` has the same requirements as API mode). All passed when last run
 - `npm run grant-owner -- email` lets an existing account create venues (`--revoke` takes it away). Needed for a new owner's first venue; staff and customers never get it
-- `npm run test:jobs` runs the week 9 test (cron secret checks, reminders, expire-pending, approval mode approve and decline). Needs the dev server and `CRON_SECRET` in `.env.local`
-- `npm run test:checkin` runs the QR check-in test (access, window rules, repeat and simultaneous scans, public page privacy, QR image, no-show). Needs only the dev server
-- `npm run test:owner` runs the owner-tools test (create and edit a venue, closures, staff invite, claim and revoke). Needs the dev server; sends one Brevo email to a takda.test address
-- `npm run test:staff` runs the staff-path test (staff booking without email or token, access control, cancel and audit). Needs only the dev server
-- `npm run test:lifecycle` runs the booking lifecycle test (book, email logged, cancel, slot freed, recover, cutoff). Same requirements as API mode
-- Check peer dependencies before adding packages (Vitest needed `@types/node@24`); never use `--force`
 
 ## Layout
 - `src/lib/availability/`: pure logic, no I/O. `computeSlots`, `validateBookingRange`, timezone helpers (`tz.ts`, Intl only), `getOpenIntervals`
@@ -51,7 +51,8 @@ Takda is a configurable time-slot reservation platform (courts, clinics, salons,
 - `src/app/v/[slug]/`: public venue page (server component, renders per request with `connection()`). `src/app/privacy/`: static privacy notice
 - `supabase/seed/demo_venues.sql`: two demo venues (court and salon) for trying the UI; run in the SQL editor
 - `supabase/migrations/`: timestamp-named, append-only SQL. `20261201000000_owner_gate_and_payment_details.sql` must be applied: it removes the direct-insert path for venues and adds `payment_methods` and `payment_notes` to `businesses`
-- `scripts/concurrency-test.mjs`, `scripts/lifecycle-test.mjs`
+- `scripts/`: `concurrency-test.mjs`, `lifecycle-test.mjs`, `owner-test.mjs`, `staff-test.mjs`, `checkin-test.mjs`, `jobs-test.mjs`, `grant-owner.mjs`
+- `docs/`: `Takda_PRD.md` (requirements and decisions log), `Takda_Site_Needs.md` (the redesign spec, steps 1 to 4 done), `Takda_Requests_Design.md` (PARKED proposal), `Accessibility_Checklist.md` and `Walkthrough_Checklist.md` (hands-on checks on the live site)
 
 ## Rules that matter
 - The service-role client (`createAdminClient`) bypasses RLS: use it only in server routes, after validating input. Never expose it or prefix its key with `NEXT_PUBLIC_`
@@ -60,26 +61,32 @@ Takda is a configurable time-slot reservation platform (courts, clinics, salons,
 - Time-zone and slot logic stays in `src/lib/availability/` and stays pure and unit-tested. Booking buffer applies after a booking only
 - Customers have no accounts: authority is the booking `code` (low risk) and the emailed `manage_token` (stored only as a SHA-256 hash). Public endpoints never return personal data
 - Schema changes: write the migration file in the repo AND apply it (Supabase MCP or SQL editor) so the two never drift
-- Cut order if time slips: Leaflet map, then reminders, then approval mode. The MVP is never cut
+- Parked, do not build unless asked: reservation requests with customer accounts, payment window and proof upload (`docs/Takda_Requests_Design.md`), the Leaflet map
 
 ## Env
-`.env.local` needs `FORM_TOKEN_SECRET` (see `.env.example` for the generate command) in addition to the Supabase keys. Without it the booking form returns a 500. Email needs `BREVO_API_KEY` and `EMAIL_FROM` (a sender verified in Brevo); without them emails are logged as failed and bookings still succeed.
+`.env.local` and Vercel need: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `FORM_TOKEN_SECRET` (without it the booking form returns a 500), `NEXT_PUBLIC_BASE_URL` (the public address; puts the right links and the QR in emails), `CRON_SECRET` (16+ characters, the same value the pg_cron jobs send), `BREVO_API_KEY`, `EMAIL_FROM` (a sender verified in Brevo) and `EMAIL_FROM_NAME`. Without the email variables emails are logged as failed and bookings still succeed. Optional: `NEXT_PUBLIC_CONTACT_EMAIL` (landing page button and footer), `NEXT_PUBLIC_DEMO_SLUG` (the "See a live demo" link). `NEXT_PUBLIC_` values are baked in at build time: redeploy after changing them. Never set `RATE_LIMIT_DISABLED` on Vercel.
 
-## Status (2026-12-02)
-Weeks 1 to 7 are built and working in the browser: Supabase schema, grants and RLS; availability engine; booking API (customer and staff paths, idempotency, alternatives, rate limits, honeypot, form token); public venue page `/v/[slug]` with calendar and booking dialog; Brevo confirmation email with `.ics` and manage link; manage, cancel and recover; sign-in and the dashboard (day view, quick-add, print day sheet, staff cancel); setup wizard with six templates and a live preview; settings; closures; staff invites and revocation. See PRD 18.1 for the verification log.
+## Deployment
+- Vercel project serves https://takda-mu.vercel.app from `main`. Supabase Auth: Site URL and Redirect URLs point at it; public sign-ups stay OFF
+- Four pg_cron jobs live in the database (`cron.job`): reminders and expire-pending (HTTP to the app with the `x-cron-secret` header, every 15 minutes), auto-complete (every 15 minutes) and the rate-limit sweep (hourly). Verified running on 2026-12-03. Check with `select * from net._http_response order by created desc limit 10` and `cron.job_run_details`. If the address or `CRON_SECRET` changes, reschedule the two web jobs with `cron.unschedule` then `cron.schedule` (the original script: `git show 6a4100f:supabase/cron.example.sql`)
+- GitHub Actions `keep-alive.yml` pings `/api/health` daily using the `APP_URL` repository secret
 
-Test status: `npm test` was 12 files, 115 tests before the redesign; it should now be 15 files (new: venueAccess, payment, sendPasswordReset) plus extra cases in notify. `test:db`, `test:api`, `test:lifecycle` and `test:staff` pass. `test:owner` was 30 of 32 on its first run; the 2 failures were a bad phone number inside the test (fixed), not the app.
+## Status (2026-12-04)
+Built, in line with the PRD: everything in the MVP list (PRD 5.1) plus QR check-in (QR image and email block, public `/checkin/[code]`, staff scanner, check-in and no-show), approval mode with Approve and Decline and the request emails, reminders, expire-pending, auto-complete, keep-alive, the address and directions link, and the site redesign steps 1 to 4 (palette, shared header, dashboard shell with sidebar and phone pill, landing page, sign-in, forgot password, owner-only venue creation, owner Payment details). Week 10 polish (skip link, landmarks, 44 px controls, focus and reduced-motion rules) is delivered as `takda-week10-polish.zip`; if `git status` shows nothing for it, it still needs extracting, building and pushing. PRD 18.1 has the verification log.
 
-Supabase setting to keep: public sign-ups OFF (Authentication > Sign In / Providers > "Allow new users to sign up"). Creating a venue is limited to accounts that already own a venue or carry `can_create_venue` in app_metadata (grant it with `npm run grant-owner -- email@example.com`). Keep sign-ups off until self-serve registration (customers only) is built.
+What has been verified: unit tests, the integration scripts, the build, the deployment health check, and the cron jobs returning 200. What has NOT been done by hand in a browser: the customer flow on the live site end to end, the QR scanner on a phone, the approval flow, the dashboard shell on a phone, Lighthouse and keyboard checks. That is Phase 1 below.
 
-Side track done (not part of the 12-week plan): the site redesign, steps 1 to 4 of `docs/Takda_Site_Needs.md` (Ink & Marigold tokens, shared public header, dashboard shell with sidebar and phone pill, landing page, restyled sign-in, forgot password, owner-only venue creation, owner Payment details). Migration `20261201000000_owner_gate_and_payment_details.sql` must be applied. The reservation request flow (customer accounts, payment window, proof upload) is PARKED: its design is in `docs/Takda_Requests_Design.md`, nothing from it is built, and it must not be started without the owner of the project asking. The plan resumes at week 8.
+Migrations applied: all of them, including `20261201000000_owner_gate_and_payment_details.sql` and `20261202000000_scheduled_job_functions.sql`.
 
-Week 8 (QR check-in) is written but has not been run against Supabase yet: install `qrcode`, `html5-qrcode` and `@types/qrcode`, run `npm test`, `npm run build`, `npm run test:checkin`, then try the scanner in the browser (localhost on the laptop, or the deployed https site on a phone; the camera does not work on a plain http LAN address). The confirmation email shows the QR only when `NEXT_PUBLIC_BASE_URL` is a public address.
+Known gaps: resources and services removed in Settings cannot be restored from the UI; a resource override with no windows cannot mean "closed all week" (no rows falls back to venue hours); rate limits and the minimum-submit time have only been exercised by scripts, not a load test; a reminder or approval email has no manage link (only the first email has it); the QR in an email only shows when `NEXT_PUBLIC_BASE_URL` is a public address; pending requests on other days show only as links on the day view; payment details are stored but shown to nobody (the payment flow is parked); an expired pending request can hold a slot up to 15 minutes past its expiry; the pg_cron job definitions contain the cron secret (visible to database admins).
 
-Week 9 (approval mode, reminders, expire-pending, auto-complete, keep-alive) is written but has not been run yet: set `CRON_SECRET` in `.env.local` (and later in Vercel), apply migration `20261202000000_scheduled_job_functions.sql`, run `npm test`, `npm run build`, `npm run test:jobs`. The Vercel deployment is live at https://takda-mu.vercel.app and the four pg_cron jobs are scheduled and confirmed running (reminders and expire-pending return 200; check with `select * from net._http_response order by created desc limit 10` and `cron.job_run_details`). If the address or `CRON_SECRET` ever changes, the web jobs must be rescheduled with the new values (`cron.unschedule` then `cron.schedule`; the old script can be restored with `git show 6a4100f:supabase/cron.example.sql`). The `APP_URL` secret for the keep-alive workflow is set in GitHub.
+## Plan (replanned 2026-12-04 for a personal project)
+Dropped from the old plan: the paper, adviser review, SUS with classmates, the 10-venue secondary research, a load test, and the recorded demo video (optional later, as a short screen recording for showing owners). Kept as cheap quality gates: Lighthouse, the keyboard and grayscale checks, the concurrency test on the live site.
 
-Week 10 (map and polish) is written but not yet checked in a browser: the baseline address and directions link (already there) is now a 44 px named link; added a skip link, `id="main"` landmarks, 44 px controls, a base focus ring and reduced-motion rule, and wired the login error to its fields. The Leaflet map is NOT built (first in the cut order; it needs coordinates and a map picker) and must not be started unless asked. Use `docs/Accessibility_Checklist.md` on the deployed site to collect the Lighthouse, keyboard and grayscale evidence.
+**Phase 1: prove it works by hand (next).** Extract, build and push the week 10 zip. Seed the demo venues on the live database (`supabase/seed/demo_venues.sql`), set `NEXT_PUBLIC_DEMO_SLUG` and `NEXT_PUBLIC_CONTACT_EMAIL` in Vercel and redeploy. Work through `docs/Walkthrough_Checklist.md` on the live site (laptop and phone), then `docs/Accessibility_Checklist.md`. Fix what breaks. Done when every box is ticked or has a logged bug.
 
-Next (week 11): usability tests with classmates (timed booking, staff booking and owner setup, then SUS), performance and concurrency runs against the deployed site, and the 10-venue secondary-research tabulation. Week 12: delivery and demo video.
+**Phase 2: safe to put real customers on it.** Decide hosting: Vercel Hobby is for non-commercial use (verify the current terms), and a real business taking bookings is arguably commercial, so choose before the pilot between Vercel Pro, another host, or keeping the pilot clearly non-commercial. Check Brevo (daily cap, mandatory footer, a verified sender, and that mail lands in the inbox rather than spam at Gmail and Yahoo). Automate retention as pg_cron SQL (anonymize bookings 12 months after, purge `notification_log` after 90 days) and check the privacy notice says what the app does (RA 10173; a deletion-request runbook). Pick a backup routine (the free Supabase plan has no point-in-time recovery).
 
-Known gaps: pending (approval mode) bookings send no email and there are no approve or decline buttons (the endpoint supports them; week 9); no no-show button yet; resources and services removed in Settings cannot be restored from the UI; a resource override with no windows cannot mean "closed all week" (no rows falls back to venue hours); the minimum-submit-time and rate limits have only been exercised by scripts, not a load test.
+**Phase 3: pilot with one real venue.** Choose one venue near Makilala or Kidapawan. Talk to the owner for half an hour about how bookings work today, set up their real hours and rules with the wizard, give the front desk a short walkthrough of phone booking and the scanner, print a QR poster, and run two weeks. Decide success before starting (for example: no double bookings, a set number of online bookings, the owner says they would keep it). Keep a simple log of bookings by source, failed emails and questions.
+
+**Phase 4: build only what the pilot asks for, one item at a time.** Likely candidates, in rough order of value: SMS adapter (many customers may have no email; PRD A9), reservation requests with payments (parked design), owner "request access" instead of `grant-owner`, the Leaflet map, per-resource slot length, recurring bookings, reports and exports, customer accounts. Nothing here starts without the owner of the project asking for it.

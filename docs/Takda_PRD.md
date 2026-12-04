@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Author** | Arendiem 3 |
-| **Version** | 0.15 (draft) |
+| **Version** | 0.16 (draft) |
 | **Date** | December 1, 2026 |
 | **Status** | In development. Weeks 1 to 7 built and checked in the browser (database, availability engine, booking API, calendar and booking flow, email, manage, cancel, recover, dashboard, setup wizard, closures, staff). A side redesign (steps 1 to 4 of Site Needs) is also done; the reservation request flow is parked as a proposal (docs/Takda_Requests_Design.md). Week 8 (QR code in the email, public check-in page, staff scanner, check-in and no-show) is written and awaiting its first run against Supabase; week 9 (approval mode, reminders, expire-pending, auto-complete and keep-alive) is written and awaiting its first run; week 10 (address and directions link, accessibility and touch-target polish) is written and awaiting a browser check; the Leaflet map is not built; week 11 (validation) is next. Assumption-based (no stakeholder interviews) |
 | **Target area** | Makilala and Kidapawan, Cotabato (private businesses only, no LGU systems) |
@@ -29,6 +29,7 @@
 | 0.13 | As-built update after week 8: QR image route, QR in the confirmation email, public `/checkin/[code]`, staff scanner at `/dashboard/checkin` with typed-code fallback, `POST /api/checkin`, pure `checkInCheck` rules, Check in and No-show buttons in the day list, `test:checkin`, decisions log entries for 2026-12-02 |
 | 0.14 | As-built update after week 9: approval mode (settings and wizard fields, request emails, Approve and Decline in the day list, pending group on the day view), `reminder`, `request_received`, `request_approved`, `request_declined` and `request_expired` templates, cron routes `/api/cron/reminders` and `/api/cron/expire-pending`, SQL functions for auto-complete and the rate-limit sweep, `supabase/cron.example.sql`, keep-alive workflow, `test:jobs`, decisions log entries for 2026-12-02 |
 | 0.15 | Week 10: directions link made a proper touch target and named after the venue, skip link and `main` landmarks, 44 px controls, focus and reduced-motion safety net, login error wiring, `docs/Accessibility_Checklist.md`; Leaflet map deferred; decisions log entries for 2026-12-03 |
+| 0.16 | Replanned as a personal project: weeks 11 and 12 (paper, adviser, classmate SUS, 10-venue research, load test, demo video) are replaced by the phases in CLAUDE.md (prove it by hand, make it safe for real customers, pilot with one venue, build only what the pilot asks for); added `docs/Walkthrough_Checklist.md`; decisions log entries for 2026-12-04 |
 
 > **Name:** *Takda* means "set" or "appointed" in Filipino, as in a fixed time. Tagline: *"Sakto ang oras."*
 
@@ -818,6 +819,8 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 
 ## 17. Timeline (about 12 weeks, solo)
 
+> **Superseded 2026-12-04.** Weeks 1 to 10 were built as planned. Weeks 11 and 12 were written for a college capstone and no longer apply; the remaining work is the four phases in `CLAUDE.md` (Plan). The table below is kept as the original plan.
+
 | Weeks | Focus | Output |
 |---|---|---|
 | 1-2 | Discover and Define | Assumption log, 10-venue research, this PRD, wireframes, decisions log |
@@ -1015,3 +1018,6 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | 2026-12-03 | Interactive controls that were 40 px tall are 44 px | Site Needs section 7 sets 44 px for touch targets; the day-list actions are the most used on a phone |
 | 2026-12-03 | Accessibility evidence is collected with `docs/Accessibility_Checklist.md` on the deployed site | Lighthouse, a keyboard-only run and a grayscale check cannot be done from the development tools here, and the results are what the paper needs |
 | 2026-12-03 | Removed `supabase/cron.example.sql` from the repository | The four jobs are scheduled and verified in the database, and the script held only placeholders; it stays available in git history (commit 6a4100f) if the address or secret changes |
+| 2026-12-04 | Takda is a personal project and the college capstone is over; weeks 11 and 12 are replaced by four phases (prove it by hand, make it safe for real customers, pilot with one real venue, build only what the pilot asks for) | There is no adviser, paper or class to test with. The remaining risk is real-world use, so the plan checks the live site by hand, settles hosting terms, email deliverability, retention and backups, and then tries one real venue. The old paper-only items (SUS, the 10-venue research, load test, demo video) are dropped; an owner conversation replaces the research now that it is possible |
+| 2026-12-04 | Retention automation, previously v1.1, moves into Phase 2 (before any real customer data) | The PRD allowed it to slip only while the data was test data. Real customers' names, emails and phones make the 12-month and 90-day rules a prerequisite |
+| 2026-12-04 | CLAUDE.md is the handoff between sessions; it carries the delivery conventions, deployment facts, status, known gaps and the plan | It lives in the repository with the code, so it cannot drift away from it the way a chat summary would |
