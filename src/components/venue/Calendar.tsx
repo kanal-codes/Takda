@@ -99,7 +99,7 @@ export default function Calendar(props: Props) {
         <button
           type="button"
           onClick={props.onRetry}
-          className="mt-3 h-10 rounded-md bg-red-800 px-4 text-sm font-medium text-white"
+          className="mt-3 h-11 rounded-md bg-red-800 px-4 text-sm font-medium text-white"
         >
           Try again
         </button>

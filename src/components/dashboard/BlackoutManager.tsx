@@ -136,7 +136,7 @@ export default function BlackoutManager({ slug, todayKey, resources, items }: Pr
                 <p className="text-sm text-slate-700">{b.where}{b.reason ? ` · ${b.reason}` : ""}</p>
               </div>
               <button type="button" onClick={() => remove(b.id)} disabled={removing === b.id}
-                className="h-10 rounded-lg border border-red-700 px-3 text-sm font-medium text-red-800 disabled:opacity-60">
+                className="h-11 rounded-lg border border-red-700 px-3 text-sm font-medium text-red-800 disabled:opacity-60">
                 {removing === b.id ? "Removing..." : "Remove"}
               </button>
             </li>

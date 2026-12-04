@@ -40,20 +40,21 @@ export default async function VenuePage({ params }: PageProps<"/v/[slug]">) {
   const todayKey = dateKey(utcToLocalDate(new Date(), business.timezone));
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:py-10">
+    <main id="main" className="mx-auto w-full max-w-5xl px-4 py-6 sm:py-10">
       <header className="mb-8">
         <h1 className="text-2xl font-semibold sm:text-3xl">{business.name}</h1>
         {details?.description && <p className="mt-2 max-w-2xl text-slate-700">{details.description}</p>}
         {details?.address && (
           <p className="mt-2 text-sm text-slate-700">
-            {details.address} ·{" "}
+            {details.address}
+            <span aria-hidden="true"> · </span>
             <a
-              className="underline"
+              className="inline-flex min-h-11 items-center font-medium underline"
               target="_blank"
               rel="noopener noreferrer"
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(details.address)}`}
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${business.name}, ${details.address}`)}`}
             >
-              Get directions
+              Get directions<span className="sr-only"> to {business.name} (opens in a new tab)</span>
             </a>
           </p>
         )}

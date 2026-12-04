@@ -359,7 +359,7 @@ export default function ShellFrame(props: ShellFrameProps) {
           </div>
         </div>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 pb-28 md:px-8 md:py-8 md:pb-10">
+        <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 pb-28 md:px-8 md:py-8 md:pb-10">
           <div className="mb-6 hidden md:block">
             <p className="text-sm text-text-muted">{venue.name}</p>
             <h1 className="text-2xl font-semibold tracking-tight">{props.title}</h1>

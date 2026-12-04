@@ -108,11 +108,11 @@ export default function StaffManager({ slug, members, invites }: { slug: string;
             {m.role === "staff" &&
               (confirming === m.userId ? (
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => setConfirming(null)} className="h-10 rounded-lg border border-input px-3 text-sm font-medium">Keep</button>
-                  <button type="button" disabled={busy} onClick={() => revoke("member", m.userId)} className="h-10 rounded-lg bg-red-800 px-3 text-sm font-medium text-white disabled:opacity-60">Yes, remove</button>
+                  <button type="button" onClick={() => setConfirming(null)} className="h-11 rounded-lg border border-input px-3 text-sm font-medium">Keep</button>
+                  <button type="button" disabled={busy} onClick={() => revoke("member", m.userId)} className="h-11 rounded-lg bg-red-800 px-3 text-sm font-medium text-white disabled:opacity-60">Yes, remove</button>
                 </div>
               ) : (
-                <button type="button" onClick={() => setConfirming(m.userId)} className="h-10 rounded-lg border border-red-700 px-3 text-sm font-medium text-red-800">Remove access</button>
+                <button type="button" onClick={() => setConfirming(m.userId)} className="h-11 rounded-lg border border-red-700 px-3 text-sm font-medium text-red-800">Remove access</button>
               ))}
           </li>
         ))}
@@ -126,8 +126,8 @@ export default function StaffManager({ slug, members, invites }: { slug: string;
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-300 p-3">
                 <p className="font-medium">{i.email}</p>
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => void send(i.email)} disabled={busy} className="h-10 rounded-lg border border-input px-3 text-sm font-medium disabled:opacity-60">Resend</button>
-                  <button type="button" disabled={busy} onClick={() => revoke("invite", i.id)} className="h-10 rounded-lg border border-red-700 px-3 text-sm font-medium text-red-800 disabled:opacity-60">Cancel invite</button>
+                  <button type="button" onClick={() => void send(i.email)} disabled={busy} className="h-11 rounded-lg border border-input px-3 text-sm font-medium disabled:opacity-60">Resend</button>
+                  <button type="button" disabled={busy} onClick={() => revoke("invite", i.id)} className="h-11 rounded-lg border border-red-700 px-3 text-sm font-medium text-red-800 disabled:opacity-60">Cancel invite</button>
                 </div>
               </li>
             ))}

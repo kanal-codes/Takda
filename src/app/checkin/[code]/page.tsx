@@ -43,7 +43,7 @@ export default async function CheckInPage({ params }: PageProps<"/checkin/[code]
     return (
       <>
         <PublicHeader />
-        <main className="mx-auto w-full max-w-md px-4 py-10 text-center">
+        <main id="main" className="mx-auto w-full max-w-md px-4 py-10 text-center">
           <h1 className="text-2xl font-semibold">Too many requests</h1>
           <p className="mt-2 text-text-body">Wait a minute and scan again.</p>
         </main>
@@ -62,7 +62,7 @@ export default async function CheckInPage({ params }: PageProps<"/checkin/[code]
   return (
     <>
       <PublicHeader />
-      <main className="mx-auto w-full max-w-md flex-1 px-4 py-8">
+      <main id="main" className="mx-auto w-full max-w-md flex-1 px-4 py-8">
         <div className="rounded-2xl border border-slate-200 bg-white p-6">
           <p className="text-sm text-text-muted">{view.businessName}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{view.resourceName}</h1>

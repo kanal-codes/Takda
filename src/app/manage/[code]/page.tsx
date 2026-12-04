@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default async function ManagePage({ params }: PageProps<"/manage/[code]">) {
   const { code } = await params;
   return (
-    <main className="mx-auto w-full max-w-lg px-4 py-8">
+    <main id="main" className="mx-auto w-full max-w-lg px-4 py-8">
       <ManageBooking code={code} />
     </main>
   );

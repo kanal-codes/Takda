@@ -48,6 +48,8 @@ export default function LoginForm({ next }: { next: string }) {
           inputMode="email"
           autoComplete="username"
           className={input}
+          aria-invalid={!!error}
+          aria-describedby={error ? "li-error" : undefined}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
@@ -61,6 +63,8 @@ export default function LoginForm({ next }: { next: string }) {
           type="password"
           autoComplete="current-password"
           className={input}
+          aria-invalid={!!error}
+          aria-describedby={error ? "li-error" : undefined}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
@@ -74,7 +78,7 @@ export default function LoginForm({ next }: { next: string }) {
         </div>
       </div>
       {error && (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+        <p id="li-error" role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
           {error}
         </p>
       )}

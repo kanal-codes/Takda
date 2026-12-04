@@ -5,9 +5,9 @@
 | | |
 |---|---|
 | **Author** | Arendiem 3 |
-| **Version** | 0.14 (draft) |
+| **Version** | 0.15 (draft) |
 | **Date** | December 1, 2026 |
-| **Status** | In development. Weeks 1 to 7 built and checked in the browser (database, availability engine, booking API, calendar and booking flow, email, manage, cancel, recover, dashboard, setup wizard, closures, staff). A side redesign (steps 1 to 4 of Site Needs) is also done; the reservation request flow is parked as a proposal (docs/Takda_Requests_Design.md). Week 8 (QR code in the email, public check-in page, staff scanner, check-in and no-show) is written and awaiting its first run against Supabase; week 9 (approval mode, reminders, expire-pending, auto-complete and keep-alive) is written and awaiting its first run; week 10 (map and polish) is next. Assumption-based (no stakeholder interviews) |
+| **Status** | In development. Weeks 1 to 7 built and checked in the browser (database, availability engine, booking API, calendar and booking flow, email, manage, cancel, recover, dashboard, setup wizard, closures, staff). A side redesign (steps 1 to 4 of Site Needs) is also done; the reservation request flow is parked as a proposal (docs/Takda_Requests_Design.md). Week 8 (QR code in the email, public check-in page, staff scanner, check-in and no-show) is written and awaiting its first run against Supabase; week 9 (approval mode, reminders, expire-pending, auto-complete and keep-alive) is written and awaiting its first run; week 10 (address and directions link, accessibility and touch-target polish) is written and awaiting a browser check; the Leaflet map is not built; week 11 (validation) is next. Assumption-based (no stakeholder interviews) |
 | **Target area** | Makilala and Kidapawan, Cotabato (private businesses only, no LGU systems) |
 
 ### Change log
@@ -28,6 +28,7 @@
 | 0.12 | Scope check: the reservation request flow (customer accounts, payments) is parked as a design proposal and stays out of the 12-week plan; work resumes at week 8 |
 | 0.13 | As-built update after week 8: QR image route, QR in the confirmation email, public `/checkin/[code]`, staff scanner at `/dashboard/checkin` with typed-code fallback, `POST /api/checkin`, pure `checkInCheck` rules, Check in and No-show buttons in the day list, `test:checkin`, decisions log entries for 2026-12-02 |
 | 0.14 | As-built update after week 9: approval mode (settings and wizard fields, request emails, Approve and Decline in the day list, pending group on the day view), `reminder`, `request_received`, `request_approved`, `request_declined` and `request_expired` templates, cron routes `/api/cron/reminders` and `/api/cron/expire-pending`, SQL functions for auto-complete and the rate-limit sweep, `supabase/cron.example.sql`, keep-alive workflow, `test:jobs`, decisions log entries for 2026-12-02 |
+| 0.15 | Week 10: directions link made a proper touch target and named after the venue, skip link and `main` landmarks, 44 px controls, focus and reduced-motion safety net, login error wiring, `docs/Accessibility_Checklist.md`; Leaflet map deferred; decisions log entries for 2026-12-03 |
 
 > **Name:** *Takda* means "set" or "appointed" in Filipino, as in a fixed time. Tagline: *"Sakto ang oras."*
 
@@ -303,7 +304,7 @@ AI-assisted booking was descoped. See section 11.
 See section 12.
 
 ### 7.7 Map (v1)
-- **FR-23** Baseline: the venue page shows the address and a "Get directions" link.
+- **FR-23** Baseline: the venue page shows the address and a "Get directions" link. As built, the link opens Google Maps with the venue name and address as the search (no API key, no coordinates), is at least 44 px tall, and says it opens in a new tab.
 - **FR-24** Upgrade: a Leaflet map with a pin from the business's `lat` and `lng`; the owner sets the location by clicking the map. A "near me" feature uses the browser Geolocation API and stores no location without consent.
 
 ### 7.8 Scheduled jobs
@@ -319,7 +320,7 @@ See section 12.
 
 Cron routes require a shared secret header and are safe to run more than once.
 
-**As built (v0.14).** `GET /api/cron/reminders` and `GET /api/cron/expire-pending` need the `x-cron-secret` header to equal `CRON_SECRET` (503 if it is unset, 401 if wrong). A reminder is claimed by setting `reminder_sent_at` where it is still null, so overlapping runs cannot both send; if the email is not accepted the claim is released and the next run retries until the booking starts. Expire-pending cancels with reason `expired` only `where status = 'pending'`, so an approval at the same moment wins. Auto-complete and the rate-limit sweep are the SQL functions `takda_auto_complete()` and `takda_sweep_rate_limits()` (migration `20261202000000`, executable by the service role only). The schedules themselves are in `supabase/cron.example.sql`, which is run by hand because it needs the deployed address and the secret. Keep-alive is `.github/workflows/keep-alive.yml`, which pings `/api/health` daily and needs an `APP_URL` repository secret. Retention (v1.1) is not built.
+**As built (v0.14).** `GET /api/cron/reminders` and `GET /api/cron/expire-pending` need the `x-cron-secret` header to equal `CRON_SECRET` (503 if it is unset, 401 if wrong). A reminder is claimed by setting `reminder_sent_at` where it is still null, so overlapping runs cannot both send; if the email is not accepted the claim is released and the next run retries until the booking starts. Expire-pending cancels with reason `expired` only `where status = 'pending'`, so an approval at the same moment wins. Auto-complete and the rate-limit sweep are the SQL functions `takda_auto_complete()` and `takda_sweep_rate_limits()` (migration `20261202000000`, executable by the service role only). The schedules were created by hand in the Supabase SQL editor with pg_cron and pg_net, because they need the deployed address and the secret; they live in the database (`cron.job`), and the script that made them is in git history (commit 6a4100f). Keep-alive is `.github/workflows/keep-alive.yml`, which pings `/api/health` daily and needs an `APP_URL` repository secret. Retention (v1.1) is not built.
 
 ---
 
@@ -831,7 +832,7 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | 11 | Validation | Usability tests, SUS, performance and concurrency tests, 10-venue tabulation |
 | 12 | Delivery | Bug fixes, documentation, seed demo data, **recorded demo video**, final paper |
 
-**Progress (2026-12-02):** weeks 1 to 7 are built and checked in the browser. Week 8 (QR check-in) is written and waiting for its first run against Supabase. Next is week 9 (jobs and approval mode).
+**Progress (2026-12-03):** weeks 1 to 7 are built and checked in the browser. Weeks 8, 9 and 10 are written, tested by script and deployed to Vercel, and still need a hand walkthrough in the browser. The Leaflet map is not built. Next is week 11 (validation).
 
 ---
 
@@ -1009,3 +1010,8 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | 2026-12-02 | Expiry is a 15-minute sweep, with no lazy check at booking time | A pending hold defaults to 4 hours, so a hold outliving its expiry by up to 15 minutes does not matter here. The payment flow, if it is ever built, needs the lazy check (docs/Takda_Requests_Design.md) |
 | 2026-12-02 | The SQL jobs are functions in a migration; the pg_cron schedules are an example file run by hand | The schedules need the deployed address and the cron secret, which must not be committed; the functions must not be callable through the Data API, so execute is revoked from `anon` and `authenticated` |
 | 2026-12-02 | Keep-alive is a daily GitHub Actions ping to `/api/health` | A job inside the database cannot wake a paused project (review item D7) |
+| 2026-12-03 | The Leaflet map (FR-24) is not built; the baseline address and directions link from week 7 stays | It is first in the cut order, needs a coordinates field and a map picker in settings, and the directions link already answers "where is it". It can still be added in week 11 or 12 if time is left |
+| 2026-12-03 | A global skip link, an `id="main"` on every page's main landmark, and a base-layer focus ring and reduced-motion rule in `globals.css` | Keyboard users skip the header and sidebar; the focus ring is in the base layer so every component's own focus style still wins; accessibility target is Lighthouse 90 or higher and a keyboard-only booking |
+| 2026-12-03 | Interactive controls that were 40 px tall are 44 px | Site Needs section 7 sets 44 px for touch targets; the day-list actions are the most used on a phone |
+| 2026-12-03 | Accessibility evidence is collected with `docs/Accessibility_Checklist.md` on the deployed site | Lighthouse, a keyboard-only run and a grayscale check cannot be done from the development tools here, and the results are what the paper needs |
+| 2026-12-03 | Removed `supabase/cron.example.sql` from the repository | The four jobs are scheduled and verified in the database, and the script held only placeholders; it stays available in git history (commit 6a4100f) if the address or secret changes |

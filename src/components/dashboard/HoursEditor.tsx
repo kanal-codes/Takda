@@ -33,7 +33,7 @@ export default function HoursEditor({ value, onChange, idPrefix }: Props) {
               <button
                 type="button"
                 onClick={() => edit(d, (w) => [...w, { open: "09:00", close: "17:00" }])}
-                className="h-10 rounded-lg border border-input px-3 text-sm font-medium"
+                className="h-11 rounded-lg border border-input px-3 text-sm font-medium"
               >
                 {value[d].length === 0 ? "Add hours" : "Add another window"}
               </button>
@@ -69,7 +69,7 @@ export default function HoursEditor({ value, onChange, idPrefix }: Props) {
                   type="button"
                   onClick={() => edit(d, (ws) => ws.filter((_, j) => j !== i))}
                   aria-label={`Remove ${DAY_NAMES[d]} window ${i + 1}`}
-                  className="h-10 rounded-lg border border-input px-3 text-sm"
+                  className="h-11 rounded-lg border border-input px-3 text-sm"
                 >
                   Remove
                 </button>
@@ -81,7 +81,7 @@ export default function HoursEditor({ value, onChange, idPrefix }: Props) {
       <button
         type="button"
         onClick={copyMondayToAll}
-        className="mt-3 h-10 rounded-lg border border-input px-3 text-sm font-medium"
+        className="mt-3 h-11 rounded-lg border border-input px-3 text-sm font-medium"
       >
         Copy Monday to every day
       </button>

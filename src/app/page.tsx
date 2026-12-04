@@ -30,7 +30,7 @@ export default function Home() {
   return (
     <>
       <PublicHeader cta={cta} />
-      <main className="flex-1">
+      <main id="main" className="flex-1">
         <section className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-10 sm:py-14 lg:grid-cols-2 lg:items-center lg:gap-12">
           <div>
             <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">

@@ -77,7 +77,7 @@ export default function RowActions({
             type="button"
             onClick={() => setConfirm(null)}
             disabled={busy !== null}
-            className="h-10 rounded-lg border border-input bg-white px-3 text-sm font-medium disabled:opacity-60"
+            className="h-11 rounded-lg border border-input bg-white px-3 text-sm font-medium disabled:opacity-60"
           >
             Keep
           </button>
@@ -85,7 +85,7 @@ export default function RowActions({
             type="button"
             onClick={() => void run(confirm)}
             disabled={busy !== null}
-            className="h-10 rounded-lg bg-red-800 px-3 text-sm font-medium text-white disabled:opacity-60"
+            className="h-11 rounded-lg bg-red-800 px-3 text-sm font-medium text-white disabled:opacity-60"
           >
             {busy === confirm ? c.busy : c.yes}
           </button>
@@ -108,14 +108,14 @@ export default function RowActions({
               type="button"
               onClick={() => void run("approve")}
               disabled={busy !== null}
-              className="h-10 rounded-lg bg-ink px-4 text-sm font-medium text-white disabled:opacity-60"
+              className="h-11 rounded-lg bg-ink px-4 text-sm font-medium text-white disabled:opacity-60"
             >
               {busy === "approve" ? "Approving..." : "Approve"}
             </button>
             <button
               type="button"
               onClick={() => setConfirm("decline")}
-              className="h-10 rounded-lg border border-red-700 bg-white px-3 text-sm font-medium text-red-800"
+              className="h-11 rounded-lg border border-red-700 bg-white px-3 text-sm font-medium text-red-800"
             >
               {COPY.decline.button}
             </button>
@@ -126,7 +126,7 @@ export default function RowActions({
             type="button"
             onClick={() => void run("check_in")}
             disabled={busy !== null}
-            className="h-10 rounded-lg bg-ink px-4 text-sm font-medium text-white disabled:opacity-60"
+            className="h-11 rounded-lg bg-ink px-4 text-sm font-medium text-white disabled:opacity-60"
           >
             {busy === "check_in" ? "Checking in..." : "Check in"}
           </button>
@@ -135,7 +135,7 @@ export default function RowActions({
           <button
             type="button"
             onClick={() => setConfirm("no_show")}
-            className="h-10 rounded-lg border border-input bg-white px-3 text-sm font-medium"
+            className="h-11 rounded-lg border border-input bg-white px-3 text-sm font-medium"
           >
             {COPY.no_show.button}
           </button>
@@ -144,7 +144,7 @@ export default function RowActions({
           <button
             type="button"
             onClick={() => setConfirm("cancel")}
-            className="h-10 rounded-lg border border-red-700 bg-white px-3 text-sm font-medium text-red-800"
+            className="h-11 rounded-lg border border-red-700 bg-white px-3 text-sm font-medium text-red-800"
           >
             {COPY.cancel.button}
           </button>

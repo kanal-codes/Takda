@@ -56,7 +56,7 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
 
   if (!ctx.current) {
     return (
-      <main className="mx-auto w-full max-w-lg px-4 py-16">
+      <main id="main" className="mx-auto w-full max-w-lg px-4 py-16">
         <h1 className="text-2xl font-semibold">No venue linked to this account</h1>
         <p className="mt-2 text-slate-700">
           Ask the venue owner to add {ctx.email} as staff
@@ -122,7 +122,7 @@ export default async function DayPage({ searchParams }: PageProps<"/dashboard/da
   if (printMode) {
     const sheet = rows.filter((r) => r.status !== "cancelled" && r.status !== "declined");
     return (
-      <main className="mx-auto w-full max-w-4xl p-4 print:max-w-none print:p-0">
+      <main id="main" className="mx-auto w-full max-w-4xl p-4 print:max-w-none print:p-0">
         <PrintNow backHref={href(key)} />
         <h1 className="text-xl font-semibold print:text-lg">
           {business.name}: day sheet
