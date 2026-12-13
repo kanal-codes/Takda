@@ -1,10 +1,10 @@
 # Takda: hands-on walkthrough (Phase 1)
 
-Do this on the live site, https://takda-mu.vercel.app, once on a laptop and once on a phone. Tick each box or write the bug next to it. You need two email addresses you can read (a "customer" and the owner), and the demo venues seeded (`supabase/seed/demo_venues.sql`).
+Do this on the live site, https://takda-mu.vercel.app, once on a laptop and once on a phone. Tick each box or write the bug next to it. You need two email addresses you can read (a "customer" and the owner), and the demo venues (already seeded: `demo-court` and `demo-salon`; the salon is closed Sundays and Mondays).
 
 ## Customer, on a phone
 - [ ] Open the venue link. The calendar shows free (green), taken (red with a lock), turnover (striped) and closed (grey) hours.
-- [ ] Pick a slot starting more than an hour from now. Fill in a name and your customer email. Book.
+- [ ] Pick a slot starting more than 12 hours from now (the demo cancel cutoff). Fill in a name and your customer email. Book.
 - [ ] The confirmation email arrives (note how long, and whether it landed in spam). It has the details, a calendar file, a QR picture and the booking code.
 - [ ] The calendar now shows that slot as taken, after the page refreshes.
 - [ ] Open the manage link from the email. Cancel is allowed before the cutoff. The cancellation email arrives and the slot is free again.
@@ -37,7 +37,7 @@ Do this on the live site, https://takda-mu.vercel.app, once on a laptop and once
 - [ ] Turn approval mode off again if the venue should take instant bookings.
 
 ## Reminders
-- [ ] Book a slot that starts in about 45 minutes with a real email, with the reminder set to 60 minutes. Within 15 minutes a reminder email arrives, and only one.
+- [ ] As staff ("Add booking", because customers need 60 minutes' notice), add a booking that starts in about 45 minutes with a real email, with the reminder set to 60 minutes. Within 15 minutes a reminder email arrives, and only one.
 
 ## Phone dashboard
 - [ ] The bottom pill shows "Add booking" and "Menu". Menu opens the full sheet, Esc or the X closes it, and the venue switcher and Sign out work.

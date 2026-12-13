@@ -1,6 +1,6 @@
 # Takda: Accessibility and Usability Check (PRD sections 13, 15 and 18.1)
 
-Run this against the deployed site (https://takda-mu.vercel.app) and fill in the results. They are the evidence for the paper. Targets: Lighthouse accessibility 90 or higher, a complete booking with the keyboard only, and a calendar that still reads in grayscale.
+Run this against the deployed site (https://takda-mu.vercel.app) and fill in the results. Keep the results with the project. Targets: Lighthouse accessibility 90 or higher, a complete booking with the keyboard only, and a calendar that still reads in grayscale.
 
 ## 1. Lighthouse (Chrome)
 
@@ -53,7 +53,7 @@ Turn on NVDA (free, Windows) or VoiceOver. Open the calendar and move through th
 - [ ] Browser zoom 200%: nothing is cut off, no sideways scrolling on the landing page, venue page or booking form.
 - [ ] On a 360 px wide window the booking flow works with one hand (PRD UX-1).
 
-## Results summary (for the paper)
+## Results summary
 
 | Check | Result | Date |
 |---|---|---|

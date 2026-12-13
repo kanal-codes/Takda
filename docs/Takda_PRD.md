@@ -5,9 +5,9 @@
 | | |
 |---|---|
 | **Author** | Arendiem 3 |
-| **Version** | 0.16 (draft) |
-| **Date** | December 1, 2026 |
-| **Status** | In development. Weeks 1 to 7 built and checked in the browser (database, availability engine, booking API, calendar and booking flow, email, manage, cancel, recover, dashboard, setup wizard, closures, staff). A side redesign (steps 1 to 4 of Site Needs) is also done; the reservation request flow is parked as a proposal (docs/Takda_Requests_Design.md). Week 8 (QR code in the email, public check-in page, staff scanner, check-in and no-show) is written and awaiting its first run against Supabase; week 9 (approval mode, reminders, expire-pending, auto-complete and keep-alive) is written and awaiting its first run; week 10 (address and directions link, accessibility and touch-target polish) is written and awaiting a browser check; the Leaflet map is not built; week 11 (validation) is next. Assumption-based (no stakeholder interviews) |
+| **Version** | 0.17 (draft) |
+| **Date** | December 13, 2026 |
+| **Status** | Weeks 1 to 10 and redesign steps 1 to 4 are built. Unit tests, the integration scripts and the scheduled jobs have been verified; the hand walkthrough on the live site is still to do (CLAUDE.md, Phase 1). Retention automation and the Leaflet map are not built; the reservation request flow is parked (docs/Takda_Requests_Design.md). Assumption-based (no stakeholder interviews) |
 | **Target area** | Makilala and Kidapawan, Cotabato (private businesses only, no LGU systems) |
 
 ### Change log
@@ -30,6 +30,7 @@
 | 0.14 | As-built update after week 9: approval mode (settings and wizard fields, request emails, Approve and Decline in the day list, pending group on the day view), `reminder`, `request_received`, `request_approved`, `request_declined` and `request_expired` templates, cron routes `/api/cron/reminders` and `/api/cron/expire-pending`, SQL functions for auto-complete and the rate-limit sweep, `supabase/cron.example.sql`, keep-alive workflow, `test:jobs`, decisions log entries for 2026-12-02 |
 | 0.15 | Week 10: directions link made a proper touch target and named after the venue, skip link and `main` landmarks, 44 px controls, focus and reduced-motion safety net, login error wiring, `docs/Accessibility_Checklist.md`; Leaflet map deferred; decisions log entries for 2026-12-03 |
 | 0.16 | Replanned as a personal project: weeks 11 and 12 (paper, adviser, classmate SUS, 10-venue research, load test, demo video) are replaced by the phases in CLAUDE.md (prove it by hand, make it safe for real customers, pilot with one venue, build only what the pilot asks for); added `docs/Walkthrough_Checklist.md`; decisions log entries for 2026-12-04 |
+| 0.17 | Docs reconciled with the code and the live database (2026-12-13): missing routes, error codes, rate-limit bucket, payment columns, configuration limits, notification design, and as-built gaps (retention, timezone, closures and removals with upcoming bookings) |
 
 > **Name:** *Takda* means "set" or "appointed" in Filipino, as in a fixed time. Tagline: *"Sakto ang oras."*
 
@@ -227,12 +228,15 @@ Staff can do O5, O6, O7 and O8. Additionally:
 ## 7. Functional Requirements
 
 ### 7.1 Configuration and templates
-- **FR-1** Each business has a configurable timezone (default `Asia/Manila`).
+- **FR-1** Each business has a configurable timezone (default `Asia/Manila`). As built, the column exists and every part of the app reads it, but there is no setting for it: new venues are always `Asia/Manila`.
 - **FR-2** Resources, services and rules are stored as data; no business-specific logic in code.
 - **FR-3** Opening hours may be set per business or overridden per resource. Multiple windows per weekday are allowed (several rows). Overnight windows use `close_day_offset = 1`.
 - **FR-4** Five setup templates ship as seed data (court, clinic, salon, hall, study room), plus a blank one; the wizard pre-fills from one and everything remains editable. Templates are TypeScript constants (`src/lib/venue/templates.ts`), not database rows. Prices are left blank for the owner to set, and no template turns on approval mode (the owner can switch it on in the wizard or settings). The wizard shows a live calendar preview computed from the unsaved draft with the same `computeSlots` function the public calendar uses.
 
 ### 7.2 Availability and booking
+- **Configuration limits (as built, `validateVenueConfig`):** name 2 to 80 characters; web address 3 to 40; 1 to 20 resources; up to 20 services; slot 5 to 480 minutes; booking length 5 to 1440; notice 0 to 10080 minutes; advance 1 to 365 days; cancel cutoff 0 to 720 hours; turnover 0 to 240 minutes; active bookings per email 1 to 20; pending hold 1 to 72 hours; reminder 0 to 1440 minutes.
+- **Changes that touch upcoming bookings (as built):** adding a closure, changing hours, or removing a resource does not check for, cancel or notify bookings already made. They stay confirmed; staff must cancel them by hand.
+
 - **FR-5** Availability is computed on the server by a pure function (`computeSlots`) from opening windows, blackout ranges, held booking ranges, business rules and the current time. It is unit-tested without a database. Slots are laid out from each window's opening time in steps of `slot_minutes` (so a venue opening at 08:30 gets 08:30, 09:30, ...), windows that touch or overlap are merged so a booking can cross a split-shift boundary, and only slots inside opening hours are emitted: the calendar paints the gaps as "Closed". A companion pure function, `validateBookingRange`, applies the FR-8 rule checks (alignment, duration, hours, blackouts, lead time, max advance); overlap with other bookings is left to the database.
 - **FR-6** Each booking stores `during` (what the customer booked), `buffer_minutes` (snapshot of the rule at booking time) and `held` (`during` plus the buffer after it, set by a trigger). The exclusion constraint operates on `held`, so a turnover gap is enforced by the database.
 - **FR-7** Booking creation is one atomic insert. Constraint violation `23P01` maps to `409 SLOT_TAKEN` and returns up to 3 alternatives. It must never surface as a 500.
@@ -352,6 +356,10 @@ Cron routes require a shared secret header and are safe to run more than once.
 | `POST /api/bookings/[code]/cancel` | Cancel with a manage token |
 | `POST /api/bookings/recover` | Re-issue manage links by email |
 | `POST /api/dashboard/venues` | Create a venue (owners and approved accounts only) |
+| `PUT /api/dashboard/venues/[slug]` | Owner saves the venue configuration |
+| `POST`, `DELETE /api/dashboard/blackouts` | Owner adds or removes a closure |
+| `POST`, `DELETE /api/dashboard/staff` | Owner invites or revokes staff |
+| `POST /auth/verify` | Exchange an emailed one-time token for a session |
 | `PUT /api/dashboard/venues/[slug]/payment` | Owner saves payment details |
 | `POST /api/auth/forgot` | Email a one-time password-reset link (always 200 for a valid address) |
 | `POST /api/bookings/[code]/transition` | Staff actions: approve, decline, cancel, no_show (keyed by booking code) |
@@ -383,7 +391,7 @@ GET /api/bookings/[code]/public
 200 → { businessName, resourceName, timezone, start, end, status }   (nothing else, ever)
 
 POST /api/bookings/[code]/cancel      Body: { manageToken }
-POST /api/bookings/recover            Body: { businessSlug, email } → always 200, empty body
+POST /api/bookings/recover            Body: { businessSlug, email } → 200, empty body, whether or not bookings exist (429 when rate limited)
 POST /api/bookings/[code]/transition  Body: { action }   (staff session required)
 POST /api/checkin                     Body: { code }     (staff session required)
 ```
@@ -403,6 +411,10 @@ POST /api/checkin                     Body: { code }     (staff session required
 | `INVALID_TRANSITION` | 409 | State machine forbids the action. Check-in refusals also carry `reason` (`already_checked_in`, `cancelled`, `not_confirmed`, `too_early`, `ended`) and, for `too_early`, `opensAt` |
 | `UNAUTHENTICATED` | 401 | Staff route without a session |
 | `FORBIDDEN_NOT_MEMBER` | 403 | Session is not a member of this business |
+| `FORBIDDEN_NOT_OWNER` | 403 | Owner-only action, or an account not approved to create venues |
+| `SLUG_TAKEN` | 409 | The venue web address is already used |
+| `ALREADY_MEMBER` | 409 | The invited email is already on the staff |
+| `NOT_CONFIGURED` | 503 | Cron route called while `CRON_SECRET` is unset or shorter than 16 characters |
 | `NOT_FOUND` | 404 | Unknown code or token |
 | `RATE_LIMITED` | 429 | Bucket exhausted |
 | `FORM_EXPIRED` | 422 | Form token missing, invalid or older than 2 hours; the client fetches a new token |
@@ -428,6 +440,7 @@ POST /api/checkin                     Body: { code }     (staff session required
 | `recover:email` | email hash | 3 | 60 min |
 | `forgot:email` | email hash | 3 | 60 min |
 | `forgot:ip` | IP hash | 10 | 10 min |
+| `invite:email` | email hash | 3 | 60 min |
 
 - **Spam control on guest booking** (all free): a hidden honeypot field (a filled value gets a fake success and no insert), a minimum time-to-submit of 3 seconds (signed timestamp), the rate limits above, and a cap on active future bookings per email (default 3). A CAPTCHA such as Cloudflare Turnstile is deferred. The minimum time-to-submit check uses a signed token (`<issuedAtMs>.<HMAC-SHA256>`, secret in `FORM_TOKEN_SECRET`) issued by `GET /api/booking-form-token` when the booking dialog opens: under 3 seconds returns `TOO_FAST`, over 2 hours or invalid returns `FORM_EXPIRED`. The token proves elapsed time only and is not authority for anything else. The rate limiter fails open if its own database call errors, and a development-only switch (`RATE_LIMIT_DISABLED=true`, ignored in production) turns off the rate limits and the form-token check for the concurrency test.
 
@@ -464,7 +477,10 @@ create table businesses (
   require_approval boolean not null default false,
   pending_hold_hours int not null default 4 check (pending_hold_hours between 1 and 72),
   reminder_minutes int not null default 60 check (reminder_minutes between 0 and 1440),
-  contact_email text,
+  contact_email text,             -- not used by the app yet
+  payment_methods jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(payment_methods) = 'array' and jsonb_array_length(payment_methods) <= 5),
+  payment_notes text check (payment_notes is null or char_length(payment_notes) <= 500),
   created_at timestamptz not null default now(),
   check (min_duration_minutes <= max_duration_minutes)
 );
@@ -693,7 +709,8 @@ interface NotificationChannel {
   send(input: {
     to: string;
     template: 'booking_confirmed' | 'booking_cancelled' | 'reminder' |
-              'booking_recovery' | 'request_received' | 'request_approved' | 'request_declined' | 'request_expired';
+              'booking_recovery' | 'staff_invite' | 'password_reset' |
+              'request_received' | 'request_approved' | 'request_declined' | 'request_expired';
     data: Record<string, unknown>;
     attachments?: { filename: string; contentType: string; content: string }[];
   }): Promise<{ ok: boolean; providerId?: string; error?: string }>;
@@ -701,7 +718,7 @@ interface NotificationChannel {
 // emailChannel (Brevo) ships in MVP; smsChannel (a PH SMS provider) plugs in later.
 ```
 
-- A `notify()` helper picks channels from business settings, skips when no address exists, and logs every attempt with the `business_id`.
+- A `notify()` helper sends through one channel (email; there is no per-business channel setting yet), skips when no address exists, and logs every attempt with the `business_id`. `password_reset` is the exception: it belongs to no venue and is not logged.
 - A failed email never fails the booking; it is logged and can be retried.
 - Free-tier caution: Brevo's free plan adds its own footer and has a daily send cap; check both and attachment support before the demo.
 
@@ -781,6 +798,8 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | Manage tokens | Hashed; cleared when the booking ends | Set `manage_token_hash` to null on terminal states |
 | Rate-limit rows | 1 day | Hourly sweep |
 | Deletion requests | Handled within 7 days | Manual runbook in the MVP |
+
+**As built (v0.17).** Only the rate-limit sweep and token clearing are automated. There is no job that anonymizes bookings or purges `notification_log`, and no written deletion runbook, although the public `/privacy` page states these periods. Both are due before real customer data (CLAUDE.md, Phase 2).
 
 ---
 
@@ -865,6 +884,7 @@ Collect only name, email and optional phone. Consider obligations under the Phil
 | `npm run test:owner` (create and edit venue, closures, staff invite, claim, revoke) | 30 of 32 on the first run. The 2 failures were an invalid phone number in the test data, not the app; the script is corrected | Week 7b |
 | Manual browser checks by the author: booking flow, confirmation email with calendar file, manage link and cancel, dashboard, setup wizard and preview, closures, staff invite | Working | Weeks 5 to 7 (2026-12-01) |
 | Timed usability tests, SUS, Lighthouse, load test | Not done yet | Week 11 |
+| Live database check: schema matches the migrations, RLS on every table, four cron jobs succeeding, recent HTTP runs all 200 | Passed | 2026-12-13 |
 
 ---
 

@@ -9,7 +9,7 @@ Next.js (App Router, TypeScript) on Vercel, Supabase (Postgres, Auth, RLS), Brev
 ## Setup
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and fill in the Supabase keys.
-3. Run `supabase/migrations/20261126000000_initial_schema.sql` in the Supabase SQL editor.
+3. Run every file in `supabase/migrations/` in name order in the Supabase SQL editor.
 4. `npm run dev`
 
 ## Rules
